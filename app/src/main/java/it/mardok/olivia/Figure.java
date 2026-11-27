@@ -15,7 +15,8 @@ import java.util.List;
 
 /**
  * Illustrazione vettoriale della ragazza, letta da assets/figure.txt (generato da art/figure.py).
- * Ogni elemento è una zona da colorare (R), una zona già colorata (F) o una linea di dettaglio (L).
+ * Ogni elemento è una zona da colorare (R), una zona già colorata (F, oppure N senza contorno)
+ * o una linea di dettaglio (L).
  */
 public class Figure {
 
@@ -26,6 +27,7 @@ public class Figure {
         public String id;
         public int bucket = -1;
         public int color;
+        public boolean noStroke;
         public float width;
         public Path path;
         public Region region;
@@ -69,6 +71,9 @@ public class Figure {
                         it.bucket = Integer.parseInt(p[2]);
                         it.path = parse(p[3]);
                         break;
+                    case "N":
+                        it.noStroke = true;
+                        // fall through
                     case "F":
                         it.type = FIXED;
                         it.color = Color.parseColor(p[1]);
@@ -129,7 +134,7 @@ public class Figure {
             if (it.type == FIXED) {
                 fill.setColor(it.color);
                 c.drawPath(it.path, fill);
-                if (it.color != UI.INK) {
+                if (it.color != UI.INK && !it.noStroke) {
                     stroke.setStrokeWidth(5f);
                     c.drawPath(it.path, stroke);
                 }
