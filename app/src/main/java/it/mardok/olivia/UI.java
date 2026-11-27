@@ -44,8 +44,8 @@ public final class UI {
         if (display != null) return;
         AssetManager am = c.getAssets();
         display = Typeface.createFromAsset(am, "fonts/Anton-Regular.ttf");
-        sans = Typeface.createFromAsset(am, "fonts/Poppins-Medium.ttf");
-        sansBold = Typeface.createFromAsset(am, "fonts/Poppins-SemiBold.ttf");
+        sans = Typeface.createFromAsset(am, "fonts/Oswald-Medium.ttf");
+        sansBold = Typeface.createFromAsset(am, "fonts/Oswald-SemiBold.ttf");
     }
 
     public static int dp(Context c, float v) {

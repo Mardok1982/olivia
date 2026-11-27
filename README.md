@@ -17,6 +17,6 @@ L'illustrazione (`art/src/illustrazione.png`) è stata fornita dal proprietario 
 ## Canzoni del video di vittoria
 Metti i file audio (10 secondi) in `app/src/main/assets/canzoni/`, con i nomi indicati in `LEGGIMI.txt` di quella cartella (es. `drivers_license.mid`). Estensioni accettate: .mid .midi .mp3 .ogg .m4a .wav. Senza file il video usa il jingle del gioco.
 
-Font: Anton e Poppins (SIL Open Font License, vedi `app/src/main/assets/fonts/OFL.txt`).
+Font: Anton (titoli) e Oswald (testi), SIL Open Font License: vedi `app/src/main/assets/fonts/OFL-*.txt`.
 
 Gioco fatto da un fan, non ufficiale e non affiliato all'artista o alla sua etichetta.

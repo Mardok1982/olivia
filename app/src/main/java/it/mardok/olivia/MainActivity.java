@@ -71,8 +71,11 @@ public class MainActivity extends Activity {
         Class<?>[] targets = {QuizActivity.class, ColorActivity.class, CollageActivity.class};
         float[] rots = {1.5f, -1.2f, 1f};
         for (int i = 0; i < 3; i++) {
-            UI.PaperButton btn = UI.button(this, menu[i][0].toUpperCase() + "\n" + menu[i][1], colors[i], 19);
-            btn.setTypeface(UI.display);
+            String head = menu[i][0].toUpperCase();
+            android.text.SpannableString label = new android.text.SpannableString(head + "\n" + menu[i][1]);
+            label.setSpan(new android.text.style.RelativeSizeSpan(0.62f), head.length() + 1, label.length(), 0);
+            UI.PaperButton btn = UI.button(this, "", colors[i], 21);
+            btn.setText(label);
             btn.setLineSpacing(UI.dpf(this, 2), 1f);
             btn.setRotation(rots[i]);
             final Class<?> target = targets[i];

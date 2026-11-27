@@ -7,7 +7,7 @@ import subprocess
 
 import numpy as np
 from PIL import Image
-from geom import cloud, drop, daisy
+from geom import drop, daisy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, '..', 'app', 'src', 'main', 'res')
@@ -29,12 +29,33 @@ def svg_to_img(svg, w, h):
     return Image.open(io.BytesIO(png)).convert('RGBA')
 
 
+def puffy(x, y, w, fill, seed, lw=6):
+    """Nuvola tonda: gobbe circolari sopra e base morbida con le estremità arrotondate.
+    (x, y) = angolo sinistro della base. Contorno nero solo sul bordo esterno."""
+    r = random.Random(seed)
+    bh = w * 0.2                       # altezza della base
+    shapes = [f'<rect x="{x}" y="{y - bh}" width="{w}" height="{bh}" rx="{bh / 2}"/>']
+    n = 3 if w < 380 else 4
+    for i in range(n):
+        t = (i + 0.5) / n
+        cx = x + w * (0.12 + 0.76 * t)
+        big = 0.55 + 0.45 * (1 - abs(t - 0.5) * 2) ** 0.7
+        rad = w * 0.17 * big * r.uniform(0.9, 1.1)
+        shapes.append(f'<circle cx="{cx:.0f}" cy="{y - bh * 0.75:.0f}" r="{rad:.0f}"/>')
+    shapes.append(f'<circle cx="{x + w * 0.42:.0f}" cy="{y - bh - w * 0.11:.0f}" r="{w * 0.15:.0f}"/>')
+    g = ''.join(shapes)
+    inner = (f'<path d="M{x + w * 0.62:.0f} {y - bh * 0.95:.0f} Q{x + w * 0.7:.0f} {y - bh * 1.6:.0f} '
+             f'{x + w * 0.8:.0f} {y - bh * 1.05:.0f}" fill="none" stroke="{LINE}" stroke-width="{lw * 0.8}" '
+             f'stroke-linecap="round"/>')
+    return (f'<g fill="{LINE}" stroke="{LINE}" stroke-width="{lw * 2}">{g}</g>'
+            f'<g fill="{fill}">{g}</g>{inner}')
+
+
 def scene(bg, cloud_fill, drop_fill, seed, clouds, frame=True, daisies=0):
     r = random.Random(seed)
     body = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
-    for x, y, w in clouds:
-        body.append(f'<path d="{cloud(x, y, w, w * 0.42)}" fill="{cloud_fill}" stroke="{LINE}" '
-                    f'stroke-width="6" stroke-linejoin="round"/>')
+    for i, (x, y, w) in enumerate(clouds):
+        body.append(puffy(x, y, w, cloud_fill, seed * 10 + i))
     for _ in range(14):
         body.append(f'<path d="{drop(r.uniform(40, W - 40), r.uniform(40, H - 40), r.uniform(14, 24), r.uniform(0, 360))}" '
                     f'fill="{drop_fill}" stroke="{LINE}" stroke-width="5"/>')

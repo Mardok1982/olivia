@@ -93,7 +93,7 @@ public class QuizActivity extends Activity {
         content.addView(counter, clp);
 
         UI.PaperButton card = UI.button(this, "", UI.CREAM, 21);
-        card.setTypeface(UI.display);
+        card.setTypeface(UI.sans);
         card.setClickable(false);
         card.setMinHeight(UI.dp(this, 150));
         card.setLineSpacing(0, 1.1f);
@@ -109,7 +109,8 @@ public class QuizActivity extends Activity {
 
         for (int i = 0; i < 4; i++) {
             final int k = i;
-            UI.PaperButton a = UI.button(this, "", UI.PAPER, 16);
+            UI.PaperButton a = UI.button(this, "", UI.PAPER, 17);
+            a.setTypeface(UI.sans);
             a.setRotation(i % 2 == 0 ? -0.8f : 0.8f);
             a.setMinHeight(UI.dp(this, 62));
             a.setOnClickListener(v -> choose(k));
