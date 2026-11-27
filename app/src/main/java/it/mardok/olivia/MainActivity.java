@@ -49,11 +49,11 @@ public class MainActivity extends Activity {
         col.setPadding(pad, pad, pad, pad);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        UI.PaperButton titleCard = UI.button(this, "Olivia", UI.CREAM, 64);
-        titleCard.setTypeface(UI.serifItalic);
+        UI.PaperButton titleCard = UI.button(this, "OLIVIA", UI.CREAM, 60);
+        titleCard.setTypeface(UI.display);
         titleCard.setClickable(false);
         titleCard.setRotation(-3f);
-        titleCard.setPadding(UI.dp(this, 34), UI.dp(this, 10), UI.dp(this, 39), UI.dp(this, 22));
+        titleCard.setPadding(UI.dp(this, 34), UI.dp(this, 16), UI.dp(this, 39), UI.dp(this, 21));
         col.addView(titleCard, new LinearLayout.LayoutParams(-2, -2));
 
         TextView sub = UI.text(this, "FAN GAME  ·  QUIZ  ·  COLORI  ·  COLLAGE", UI.sansBold, 12, UI.INK);
@@ -71,8 +71,8 @@ public class MainActivity extends Activity {
         Class<?>[] targets = {QuizActivity.class, ColorActivity.class, CollageActivity.class};
         float[] rots = {1.5f, -1.2f, 1f};
         for (int i = 0; i < 3; i++) {
-            UI.PaperButton btn = UI.button(this, menu[i][0] + "\n" + menu[i][1], colors[i], 20);
-            btn.setTypeface(UI.serif);
+            UI.PaperButton btn = UI.button(this, menu[i][0].toUpperCase() + "\n" + menu[i][1], colors[i], 19);
+            btn.setTypeface(UI.display);
             btn.setLineSpacing(UI.dpf(this, 2), 1f);
             btn.setRotation(rots[i]);
             final Class<?> target = targets[i];

@@ -37,13 +37,13 @@ public final class UI {
     public static final int[] BUCKETS = {PINK, SKY, BROWN, PEACH};
     public static final String[] BUCKET_NAMES = {"Rosa", "Azzurro", "Marrone", "Pesca"};
 
-    public static Typeface serif, serifItalic, sans, sansBold;
+    /** Anton: titoli e testi grandi (font "bastoni"). */
+    public static Typeface display, sans, sansBold;
 
     public static void init(Context c) {
-        if (serif != null) return;
+        if (display != null) return;
         AssetManager am = c.getAssets();
-        serif = Typeface.createFromAsset(am, "fonts/DMSerifDisplay-Regular.ttf");
-        serifItalic = Typeface.createFromAsset(am, "fonts/DMSerifDisplay-Italic.ttf");
+        display = Typeface.createFromAsset(am, "fonts/Anton-Regular.ttf");
         sans = Typeface.createFromAsset(am, "fonts/Poppins-Medium.ttf");
         sansBold = Typeface.createFromAsset(am, "fonts/Poppins-SemiBold.ttf");
     }

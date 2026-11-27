@@ -78,7 +78,7 @@ public class WinVideoView extends View {
         line.setStrokeWidth(UI.dpf(c, 2.5f));
         tape.setColor(0xB3F5D45A);
         title.setColor(UI.INK);
-        title.setTypeface(UI.serifItalic);
+        title.setTypeface(UI.display);
         title.setTextAlign(Paint.Align.CENTER);
         small.setColor(UI.INK);
         small.setTypeface(UI.sansBold);
@@ -177,11 +177,11 @@ public class WinVideoView extends View {
             c.rotate(-4f);
             float sc = easeOutBack(ht);
             c.scale(sc, sc);
-            title.setTextSize(w * 0.15f);
+            title.setTextSize(w * 0.13f);
             small.setTextSize(w * 0.036f);
             float cw = w * 0.66f, ch = w * 0.27f;
             card(c, cw, ch, UI.CREAM);
-            c.drawText("Hai vinto!", 0, ch * 0.08f, title);
+            c.drawText("HAI VINTO!", 0, ch * 0.08f, title);
             c.drawText(scoreLine.toUpperCase(), 0, ch * 0.34f, small);
             c.restore();
         }

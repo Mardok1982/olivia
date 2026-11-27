@@ -2,6 +2,7 @@ package it.mardok.olivia;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
@@ -9,9 +10,15 @@ import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
-/** Vittoria: "video" animato di 10 secondi in stile collage con il jingle e il titolo di una canzone. */
+/**
+ * Vittoria: "video" animato di 10 secondi in stile collage con il titolo di una canzone.
+ * Se in assets/canzoni c'è il file della canzone (nome = titolo in minuscolo, spazi e simboli sostituiti
+ * da _, estensione .mid .midi .mp3 .ogg .m4a o .wav) suona quello per 10 secondi, altrimenti il jingle.
+ */
 public class WinActivity extends Activity {
 
     static final String[] SONGS = {
@@ -24,6 +31,47 @@ public class WinActivity extends Activity {
     private MediaPlayer player;
     private LinearLayout buttons;
     private String song;
+    private String songFile;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable stopMusic = () -> {
+        if (player != null && player.isPlaying()) player.pause();
+    };
+
+    static final String[] EXT = {".mid", ".midi", ".mp3", ".ogg", ".m4a", ".wav"};
+
+    /** "can't catch me now" -> "cant_catch_me_now" */
+    static String slug(String title) {
+        String s = title.toLowerCase().replace("'", "").replace("’", "");
+        s = s.replaceAll("[^a-z0-9]+", "_");
+        return s.replaceAll("^_+|_+$", "");
+    }
+
+    /** Sceglie la canzone: tra quelle che hanno un file audio, se ce ne sono. */
+    private void pickSong() {
+        List<String[]> withFile = new ArrayList<>();
+        try {
+            String[] files = getAssets().list("canzoni");
+            if (files != null) {
+                for (String t : SONGS) {
+                    for (String f : files) {
+                        for (String e : EXT) {
+                            if (f.equalsIgnoreCase(slug(t) + e)) withFile.add(new String[]{t, f});
+                        }
+                    }
+                }
+            }
+        } catch (java.io.IOException ignored) {
+        }
+        Random r = new Random();
+        if (!withFile.isEmpty()) {
+            String[] pick = withFile.get(r.nextInt(withFile.size()));
+            song = pick[0];
+            songFile = "canzoni/" + pick[1];
+        } else {
+            song = SONGS[r.nextInt(SONGS.length)];
+            songFile = null;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -31,7 +79,7 @@ public class WinActivity extends Activity {
         UI.init(this);
         int score = getIntent().getIntExtra("score", 4);
         int sessionNo = getIntent().getIntExtra("session", 1);
-        song = SONGS[new Random().nextInt(SONGS.length)];
+        pickSong();
 
         FrameLayout root = new FrameLayout(this);
         video = new WinVideoView(this, song, score, sessionNo);
@@ -89,8 +137,23 @@ public class WinActivity extends Activity {
         buttons.setVisibility(LinearLayout.INVISIBLE);
         video.restart();
         releasePlayer();
-        player = MediaPlayer.create(this, R.raw.jingle);
-        if (player != null) player.start();
+        handler.removeCallbacks(stopMusic);
+        player = null;
+        if (songFile != null) {
+            try (AssetFileDescriptor afd = getAssets().openFd(songFile)) {
+                MediaPlayer mp = new MediaPlayer();
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                mp.prepare();
+                player = mp;
+            } catch (Exception e) {
+                player = null;
+            }
+        }
+        if (player == null) player = MediaPlayer.create(this, R.raw.jingle);
+        if (player != null) {
+            player.start();
+            handler.postDelayed(stopMusic, 10_000);
+        }
     }
 
     private void openSpotify() {
@@ -117,6 +180,7 @@ public class WinActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        handler.removeCallbacks(stopMusic);
         releasePlayer();
         video.stop();
     }

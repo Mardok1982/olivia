@@ -44,7 +44,7 @@ public class CollageActivity extends Activity {
         UI.PaperButton back = UI.button(this, "←", UI.PAPER, 18);
         back.setOnClickListener(v -> finish());
         top.addView(back, new LinearLayout.LayoutParams(UI.dp(this, 62), UI.dp(this, 56)));
-        TextView title = UI.text(this, "Collage", UI.serifItalic, 28, UI.INK);
+        TextView title = UI.text(this, "COLLAGE", UI.display, 26, UI.INK);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
         tl.leftMargin = UI.dp(this, 12);
         top.addView(title, tl);

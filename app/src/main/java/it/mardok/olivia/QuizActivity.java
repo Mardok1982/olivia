@@ -73,7 +73,7 @@ public class QuizActivity extends Activity {
         UI.PaperButton back = UI.button(this, "←", UI.PAPER, 18);
         back.setOnClickListener(v -> finish());
         top.addView(back, new LinearLayout.LayoutParams(UI.dp(this, 62), UI.dp(this, 56)));
-        sessionLabel = UI.text(this, "", UI.serifItalic, 30, UI.INK);
+        sessionLabel = UI.text(this, "", UI.display, 28, UI.INK);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, -2, 1);
         slp.leftMargin = UI.dp(this, 14);
         top.addView(sessionLabel, slp);
@@ -92,8 +92,8 @@ public class QuizActivity extends Activity {
         clp.leftMargin = UI.dp(this, 6);
         content.addView(counter, clp);
 
-        UI.PaperButton card = UI.button(this, "", UI.CREAM, 23);
-        card.setTypeface(UI.serif);
+        UI.PaperButton card = UI.button(this, "", UI.CREAM, 21);
+        card.setTypeface(UI.display);
         card.setClickable(false);
         card.setMinHeight(UI.dp(this, 150));
         card.setLineSpacing(0, 1.1f);
@@ -126,7 +126,7 @@ public class QuizActivity extends Activity {
         session = bank.currentSession(SystemClock.uptimeMillis());
         index = 0;
         score = 0;
-        sessionLabel.setText("Sessione " + bank.sessionNumber());
+        sessionLabel.setText("SESSIONE " + bank.sessionNumber());
         dots.reset();
         if (endPanel != null) {
             root.removeView(endPanel);
@@ -193,8 +193,8 @@ public class QuizActivity extends Activity {
         int pad = UI.dp(this, 30);
         panel.setPadding(pad, pad, pad, pad);
 
-        UI.PaperButton card = UI.button(this, "Peccato!\n" + score + " su 4", UI.CREAM, 34);
-        card.setTypeface(UI.serifItalic);
+        UI.PaperButton card = UI.button(this, "PECCATO!\n" + score + " SU 4", UI.CREAM, 34);
+        card.setTypeface(UI.display);
         card.setClickable(false);
         card.setRotation(-2f);
         card.setPadding(UI.dp(this, 30), UI.dp(this, 26), UI.dp(this, 35), UI.dp(this, 31));

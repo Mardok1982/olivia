@@ -20,6 +20,11 @@ android {
         }
     }
 
+    // i file audio in assets/canzoni restano non compressi (servono a MediaPlayer via openFd)
+    androidResources {
+        noCompress += ['mid', 'midi', 'mp3', 'ogg', 'm4a', 'wav']
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

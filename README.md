@@ -12,8 +12,11 @@ Ogni push su `main` compila l'app e la pubblica qui:
 https://github.com/Mardok1982/olivia/releases/download/ultima/OliviaFanGame.apk
 
 ## Grafica e suoni
-L'illustrazione (`art/src/illustrazione.png`) è stata fornita dal proprietario del repository. `art/prep.py` la divide in pezzi da colorare e prepara i livelli del collage (cielo, ragazza ritagliata, luna, nuvole, occhiali e braccialetto). Gli altri script in `art/` generano adesivi (`stickers.py`), sfondi e icona (`backgrounds.py`) e il jingle originale di 10 secondi (`jingle.py`). Nessun brano o testo di Olivia Rodrigo è incluso: il video di vittoria mostra solo il titolo della canzone e rimanda a Spotify.
+L'illustrazione (`art/src/illustrazione.png`) è stata fornita dal proprietario del repository. `art/prep.py` la divide in pezzi da colorare e prepara i livelli del collage (cielo, ragazza ritagliata, luna, nuvole, occhiali e braccialetto). Gli altri script in `art/` generano adesivi (`stickers.py`), sfondi e icona (`backgrounds.py`) e il jingle originale di 10 secondi (`jingle.py`). 
 
-Font: DM Serif Display e Poppins (SIL Open Font License, vedi `app/src/main/assets/fonts/OFL.txt`).
+## Canzoni del video di vittoria
+Metti i file audio (10 secondi) in `app/src/main/assets/canzoni/`, con i nomi indicati in `LEGGIMI.txt` di quella cartella (es. `drivers_license.mid`). Estensioni accettate: .mid .midi .mp3 .ogg .m4a .wav. Senza file il video usa il jingle del gioco.
+
+Font: Anton e Poppins (SIL Open Font License, vedi `app/src/main/assets/fonts/OFL.txt`).
 
 Gioco fatto da un fan, non ufficiale e non affiliato all'artista o alla sua etichetta.
