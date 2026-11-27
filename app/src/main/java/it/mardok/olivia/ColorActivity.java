@@ -31,7 +31,8 @@ public class ColorActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        UI.PaperButton back = UI.button(this, "←", UI.PAPER, 18);
+        UI.PaperButton back = UI.button(this, "", UI.PAPER, 22);
+        back.setText(Icons.label(Icons.BACK, "", false));
         back.setOnClickListener(v -> finish());
         top.addView(back, new LinearLayout.LayoutParams(UI.dp(this, 62), UI.dp(this, 56)));
         TextView title = UI.text(this, "COLORA LE PARTI", UI.display, 26, UI.INK);
@@ -62,7 +63,8 @@ public class ColorActivity extends Activity {
             game.reset();
             endRow.setVisibility(View.GONE);
         });
-        UI.PaperButton collage = UI.button(this, "Vai al collage →", UI.PINK, 16);
+        UI.PaperButton collage = UI.button(this, "", UI.PINK, 16);
+        collage.setText(Icons.label(Icons.NEXT, "Vai al collage", true));
         collage.setOnClickListener(v -> {
             startActivity(new Intent(this, CollageActivity.class));
             finish();

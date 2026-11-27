@@ -51,9 +51,48 @@ def puffy(x, y, w, fill, seed, lw=6):
             f'<g fill="{fill}">{g}</g>{inner}')
 
 
-def scene(bg, cloud_fill, drop_fill, seed, clouds, frame=True, daisies=0):
+def torn(cx, cy, w, h, rot, seed, fill='#C9A27A', rim='#F6EFE0'):
+    """Pezzo di cartone strappato: bordi frastagliati, orlo chiaro di fibre e puntini scuri."""
+    r = random.Random(seed)
+
+    def edge(p0, p1, n, amp):
+        pts = []
+        for i in range(n):
+            t = i / n
+            x = p0[0] + (p1[0] - p0[0]) * t
+            y = p0[1] + (p1[1] - p0[1]) * t
+            nx, ny = -(p1[1] - p0[1]), p1[0] - p0[0]
+            ln = (nx * nx + ny * ny) ** 0.5 or 1
+            d = r.uniform(-amp, amp)
+            pts.append((x + nx / ln * d, y + ny / ln * d))
+        return pts
+    c = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+    outer, inner = [], []
+    for i in range(4):
+        a, b = c[i], c[(i + 1) % 4]
+        L = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5
+        n = max(8, int(L / 9))
+        outer += edge(a, b, n, 6)
+    for (x, y) in outer:
+        k = 0.965 + r.uniform(-0.012, 0.012)
+        inner.append((x * k, y * k))
+    P = lambda pts: 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + ' Z'
+    dots = ''.join(f'<circle cx="{r.uniform(-w / 2.3, w / 2.3):.0f}" cy="{r.uniform(-h / 2.3, h / 2.3):.0f}" '
+                   f'r="{r.uniform(1, 2.6):.1f}" fill="#7A5B3E" opacity="{r.uniform(.3, .7):.2f}"/>' for _ in range(int(w * h / 900)))
+    lines = ''.join(f'<path d="M{-w / 2:.0f} {y:.0f} L{w / 2:.0f} {y:.0f}" stroke="#B48E66" stroke-width="2" opacity=".5"/>'
+                    for y in [-h / 2 + h * k / 7 for k in range(1, 7)])
+    return (f'<g transform="translate({cx} {cy}) rotate({rot})">'
+            f'<path d="{P(outer)}" transform="translate(5 8)" fill="#1D1A17" opacity=".18"/>'
+            f'<path d="{P(outer)}" fill="{rim}"/><path d="{P(inner)}" fill="{fill}"/>'
+            f'<g clip-path="url(#c{seed})">{lines}{dots}</g>'
+            f'<clipPath id="c{seed}"><path d="{P(inner)}"/></clipPath></g>')
+
+
+def scene(bg, cloud_fill, drop_fill, seed, clouds, frame=True, daisies=0, scraps=()):
     r = random.Random(seed)
     body = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
+    for i, sc in enumerate(scraps):
+        body.append(torn(*sc, seed=seed * 100 + i))
     for i, (x, y, w) in enumerate(clouds):
         body.append(puffy(x, y, w, cloud_fill, seed * 10 + i))
     for _ in range(14):
@@ -76,11 +115,21 @@ def main():
     os.makedirs(out, exist_ok=True)
     sky_clouds = [(-80, 330, 520), (60, 430, 360), (640, 230, 480), (720, 820, 420), (-60, 1150, 380),
                   (560, 1500, 520), (40, 1860, 400), (700, 2080, 360)]
-    scene('#5BB8DE', '#DCEBEA', '#F6EDD3', 3, sky_clouds).save(os.path.join(out, 'bg_cielo.webp'), quality=88)
+    scene('#5BB8DE', '#DCEBEA', '#F6EDD3', 3, sky_clouds,
+          scraps=[(900, 150, 380, 170, -12), (120, 1320, 420, 190, 9), (980, 1820, 300, 150, -20)]).save(os.path.join(out, 'bg_cielo.webp'), quality=88)
     pink_clouds = [(-60, 380, 460), (660, 300, 440), (500, 1000, 520), (-80, 1500, 480), (620, 1960, 460)]
-    scene('#EE7F95', '#F6EDD3', '#FFFDF5', 7, pink_clouds, daisies=3).save(os.path.join(out, 'bg_rosa.webp'), quality=88)
+    scene('#EE7F95', '#F6EDD3', '#FFFDF5', 7, pink_clouds, daisies=3,
+          scraps=[(140, 160, 400, 170, 10), (960, 1200, 360, 170, -14), (200, 2000, 380, 160, 6)]).save(os.path.join(out, 'bg_rosa.webp'), quality=88)
     cream_clouds = [(-80, 300, 440), (700, 420, 400), (-40, 1900, 420), (660, 2100, 440)]
-    scene('#F6EDD3', '#BFE3F2', '#EE7F95', 11, cream_clouds).save(os.path.join(out, 'bg_crema.webp'), quality=88)
+    scene('#F6EDD3', '#BFE3F2', '#EE7F95', 11, cream_clouds,
+          scraps=[(980, 120, 360, 150, 14), (90, 1050, 300, 140, -10), (1000, 1600, 320, 150, 8)]).save(os.path.join(out, 'bg_crema.webp'), quality=88)
+
+    # striscia di cartone strappato da mettere dietro il titolo del menu
+    strip = f'<svg xmlns="http://www.w3.org/2000/svg" width="700" height="260" viewBox="-350 -130 700 260">{torn(0, 0, 640, 200, 0, 99)}</svg>'
+    sim = svg_to_img(strip, 700, 260)
+    a_ = np.asarray(sim).astype(np.int16)
+    a_[..., :3] += np.random.default_rng(4).normal(0, 10, a_.shape[:2]).astype(np.int16)[..., None]
+    Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(out, 'strappo.webp'), quality=90)
 
     # texture di grana trasparente (sovrapposta alle illustrazioni disegnate dall'app)
     rng = np.random.default_rng(5)

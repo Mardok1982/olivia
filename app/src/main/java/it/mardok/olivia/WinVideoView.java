@@ -200,7 +200,15 @@ public class WinVideoView extends View {
             String shown = song.substring(0, n);
             if (n < song.length() && ((int) (t * 4)) % 2 == 0) shown += "|";
             title.setTextSize(fitSize(song, cw * 0.88f, w * 0.1f));
-            c.drawText("♪ " + shown, 0, ch * 0.24f, title);
+            // icona nota centrata sulla riga + titolo; la posizione non si sposta mentre si scrive
+            float ts = title.getTextSize(), icon = ts * 0.95f, gap = ts * 0.22f;
+            float startX = -(icon + gap + title.measureText(song)) / 2f;
+            float base = ch * 0.24f;
+            Paint.FontMetrics fm = title.getFontMetrics();
+            Icons.draw(c, Icons.NOTE, startX + icon / 2f, base + fm.ascent * 0.72f / 2f, icon, UI.INK);
+            title.setTextAlign(Paint.Align.LEFT);
+            c.drawText(shown, startX + icon + gap, base, title);
+            title.setTextAlign(Paint.Align.CENTER);
             c.restore();
         }
 
@@ -224,7 +232,7 @@ public class WinVideoView extends View {
 
     private float fitSize(String s, float maxW, float size) {
         title.setTextSize(size);
-        float tw = title.measureText("♪ " + s);
+        float tw = title.measureText(s) + size * 1.17f;
         return tw > maxW ? size * maxW / tw : size;
     }
 

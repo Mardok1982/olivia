@@ -41,7 +41,8 @@ public class CollageActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        UI.PaperButton back = UI.button(this, "←", UI.PAPER, 18);
+        UI.PaperButton back = UI.button(this, "", UI.PAPER, 22);
+        back.setText(Icons.label(Icons.BACK, "", false));
         back.setOnClickListener(v -> finish());
         top.addView(back, new LinearLayout.LayoutParams(UI.dp(this, 62), UI.dp(this, 56)));
         TextView title = UI.text(this, "COLLAGE", UI.display, 26, UI.INK);
@@ -171,7 +172,7 @@ public class CollageActivity extends Activity {
             try (OutputStream os = getContentResolver().openOutputStream(uri)) {
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
             }
-            Toast.makeText(this, "Collage salvato nella galleria ✿", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Collage salvato nella galleria", Toast.LENGTH_SHORT).show();
         } catch (Exception ex) {
             Toast.makeText(this, "Non sono riuscito a salvare il collage", Toast.LENGTH_SHORT).show();
         }

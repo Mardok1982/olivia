@@ -423,7 +423,7 @@ public class ColorGameView extends View {
             return;
         }
         if (filled[id]) {
-            if (listener != null) listener.onMessage("Questo pezzo è già colorato ✓");
+            if (listener != null) listener.onMessage("Questo pezzo è già colorato");
             return;
         }
         if (pieceBucket[id] != bucket) {

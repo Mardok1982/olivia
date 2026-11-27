@@ -91,13 +91,16 @@ public class WinActivity extends Activity {
         buttons.setPadding(pad, pad, pad, UI.dp(this, 40));
         buttons.setGravity(Gravity.BOTTOM);
 
-        UI.PaperButton listen = UI.button(this, "♪  Ascolta \"" + song + "\" su Spotify", UI.YELLOW, 15);
+        UI.PaperButton listen = UI.button(this, "", UI.YELLOW, 16);
+        listen.setText(Icons.label(Icons.NOTE, "Ascolta \"" + song + "\" su Spotify", false));
         listen.setOnClickListener(v -> openSpotify());
         buttons.addView(listen, lp(0));
         LinearLayout row = new LinearLayout(this);
-        UI.PaperButton replay = UI.button(this, "↺  Rivedi", UI.PAPER, 16);
+        UI.PaperButton replay = UI.button(this, "", UI.PAPER, 17);
+        replay.setText(Icons.label(Icons.REPLAY, "Rivedi", false));
         replay.setOnClickListener(v -> play());
-        UI.PaperButton next = UI.button(this, "Prossima  →", UI.PINK, 16);
+        UI.PaperButton next = UI.button(this, "", UI.PINK, 17);
+        next.setText(Icons.label(Icons.NEXT, "Prossima", true));
         next.setOnClickListener(v -> {
             setResult(RESULT_OK);
             finish();
