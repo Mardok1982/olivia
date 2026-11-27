@@ -4,6 +4,9 @@ Metti qui i file audio delle canzoni, uno per canzone, con ESATTAMENTE questi no
 Estensioni accettate: .mid .midi .mp3 .ogg .m4a .wav (es. drivers_license.mid oppure drivers_license.mp3).
 Durata: 10 secondi (il video dura 10 secondi; se il file è più lungo si ferma da solo a 10 s).
 
+I .mid che ci sono adesso sono SEGNAPOSTO: motivetti originali generati da art/midi_segnaposto.py.
+Sostituiscili con i tuoi file tenendo lo stesso nome.
+
 Se una canzone non ha il file, il video usa il jingle del gioco. Quando ci sono dei file,
 il video sceglie a caso solo tra le canzoni che hanno il file.
 
