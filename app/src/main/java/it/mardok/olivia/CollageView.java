@@ -101,7 +101,7 @@ public class CollageView extends View {
         }
     }
 
-    /** Torna alla scena di partenza: luna e nuvole al loro posto, niente accessori. */
+    /** Torna alla scena di partenza: solo cielo e ragazza, tutti gli oggetti nel vassoio. */
     public void reset() {
         items.clear();
         for (Kind k : kinds.values()) {

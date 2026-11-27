@@ -84,53 +84,54 @@ print(f'luna: centro ({mcx:.0f},{mcy:.0f}) raggio {mr:.0f}')
 in_moon = (xx - mcx) ** 2 + (yy - mcy) ** 2 <= (mr + 1) ** 2
 
 # ------------------------------------------------------------------ pezzi da colorare
-TARGETS = [('sky', 'Lilla'), ('hair', 'Marrone'), ('pants', 'Malva'), ('lips', 'Rosso')]
+TARGETS = [('sky', 'Lilla'), ('hair', 'Marrone'), ('pants', 'Malva'), ('lips', 'Rosso'),
+           ('skin', 'Pesca'), ('cream', 'Crema'), ('heart', 'Rosa')]
 lips = ndi.binary_fill_holes(ndi.binary_closing(lab == C['lips'], iterations=2))
 lcomp, ln_ = ndi.label(lips)
 lareas = ndi.sum(lips, lcomp, range(1, ln_ + 1))
 lips = np.isin(lcomp, np.nonzero(lareas >= 200)[0] + 1)
-cls = {'sky': (lab == C['sky']) & ~in_moon, 'hair': lab == C['hair'], 'pants': lab == C['pants'], 'lips': lips}
+moonish = in_moon & np.isin(lab, [C['moon'], C['sky'], C['cream']])
+cls = {'sky': (lab == C['sky']) & ~in_moon,
+       'hair': lab == C['hair'],
+       'pants': lab == C['pants'],
+       'lips': lips,
+       'skin': (lab == C['skin']) & ~lips,
+       'cream': ((lab == C['cream']) | (lab == C['moon']) | moonish) & ~lips,
+       'heart': lab == C['heart']}
 
-label = np.zeros((H, W), np.uint8)
+label = np.zeros((H, W), np.int32)
 pieces = []
 for b, (name, _) in enumerate(TARGETS):
     m = cls[name] & ~protect
     comp, n = ndi.label(m)
     areas = ndi.sum(m, comp, range(1, n + 1))
     for k in np.argsort(-areas):
-        if areas[k] < (60 if name == 'lips' else 250):
+        if areas[k] < (60 if name == 'lips' else 300):
             break
-        if name == 'hair' and areas[k] < 5000:
-            pm = comp == k + 1
-            ring = ndi.binary_dilation(pm, iterations=6) & ~pm
-            v = lab[ring]
-            v = v[v != C['line']]
-            if len(v) and (v == C['skin']).mean() > 0.4:   # sopracciglia, occhi: restano come sono
-                continue
         pieces.append(b)
         label[comp == k + 1] = len(pieces)
-print('pezzi:', len(pieces), {TARGETS[b][0]: pieces.count(b) for b in range(4)})
+# tutto il resto (pezzetti minuscoli, linee, bordo bianco) va al pezzo più vicino:
+# così colorando tutti i pezzi si ricompone esattamente il disegno originale
+idx = ndi.distance_transform_edt(label == 0, return_distances=False, return_indices=True)
+label = label[idx[0], idx[1]]
+print('pezzi:', len(pieces), {TARGETS[b][0]: pieces.count(b) for b in range(len(TARGETS))})
 assert len(pieces) < 255
 
 colors = []
 for name, _ in TARGETS:
     colors.append(tuple(int(v) for v in np.median(a[cls[name] & ~protect], axis=0)))
 
-paper = np.array([255, 252, 244], np.float32)
-base = a.copy()
-for i, b in enumerate(pieces, start=1):
-    pass
-tint = np.zeros_like(a)
-for b in range(4):
-    tint[np.isin(label, [i + 1 for i, pb in enumerate(pieces) if pb == b])] = colors[b]
-sel = label > 0
-grain = rng.normal(0, 4, (H, W, 1)).astype(np.float32)
-base[sel] = (paper * 0.82 + tint[sel] * 0.18 + grain[sel])
+# punto di partenza: solo le linee nere su carta bianca
+gray = (a @ np.array([0.299, 0.587, 0.114], np.float32))
+ink = (lab == C['line']) | protect
+paper = 252 + rng.normal(0, 2.5, (H, W)).astype(np.float32)
+bw = np.where(ink, np.minimum(gray, 200), paper)
+base = np.repeat(bw[..., None], 3, axis=2)
 os.makedirs(os.path.join(ASSETS, 'colora'), exist_ok=True)
 Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).save(os.path.join(ASSETS, 'colora', 'base.webp'), quality=92)
 im.save(os.path.join(ASSETS, 'colora', 'full.webp'), quality=92)
 lbl = np.zeros((H, W, 3), np.uint8)
-lbl[..., 0] = label
+lbl[..., 0] = label.astype(np.uint8)
 Image.fromarray(lbl).save(os.path.join(ASSETS, 'colora', 'label.png'), optimize=True)
 with open(os.path.join(ASSETS, 'colora', 'pezzi.txt'), 'w') as f:
     f.write(f'# {W} {H}\n')
@@ -257,7 +258,7 @@ def render(svg, w, h, grain_amt=5):
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGBA')
 
 
-objects = [('luna', mcx, mcy, 0, 1)]
+objects = [('luna', mcx, mcy, 0, 0)]
 cc2, _ = ndi.label(clouds)
 for i, (bx0, by0, bx1, by1) in enumerate(cloud_boxes[:3], start=1):
     k = cc2[(by0 + by1) // 2, :][(cc2[(by0 + by1) // 2, :] > 0)]
@@ -276,7 +277,7 @@ for i, (bx0, by0, bx1, by1) in enumerate(cloud_boxes[:3], start=1):
     rgba[..., 3] = ((sub_m | sub_r) * 255).astype(np.uint8)
     rgba[..., 3] = (ndi.gaussian_filter(rgba[..., 3].astype(np.float32), 0.6)).astype(np.uint8)
     Image.fromarray(rgba, 'RGBA').save(os.path.join(ASSETS, 'collage', f'nuvola{i}.webp'), lossless=True)
-    objects.append((f'nuvola{i}', (x0 + x1) / 2, (y0 + y1) / 2, 0, 1))
+    objects.append((f'nuvola{i}', (x0 + x1) / 2, (y0 + y1) / 2, 0, 0))
 
 # occhiali da sole a cuore e braccialetto con ciondoli
 INK = '#1D1917'
@@ -296,17 +297,19 @@ render(gl, 320, 130, 3).save(os.path.join(ASSETS, 'collage', 'occhiali.webp'), l
 
 beads = ''
 cols = ['#9D86C8', '#F4E1B9', '#E7889A', '#F4E1B9']
-for i in range(15):
-    t = np.pi * (0.06 + 0.88 * i / 14)
-    x, y = 150 - 118 * np.cos(t), 40 + 46 * np.sin(t)
-    beads += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="{cols[i % 4]}" stroke="{INK}" stroke-width="4"/>'
-back = (f'<path d="M34 46 C40 10 260 10 266 46" fill="none" stroke="{INK}" stroke-width="5"/>'
-        f'<path d="M34 46 C40 18 260 18 266 46" fill="none" stroke="#C9B48A" stroke-width="3"/>')
+# solo il davanti del braccialetto: un arco di perline visto di fronte, con i ciondoli
+for i in range(13):
+    t = np.pi * (0.1 + 0.8 * i / 12)
+    x, y = 150 - 125 * np.cos(t), 30 + 52 * np.sin(t)
+    beads += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="12" fill="{cols[i % 4]}" stroke="{INK}" stroke-width="4"/>'
+    beads += f'<circle cx="{x - 4:.1f}" cy="{y - 4:.1f}" r="3.2" fill="#FFFDF5" opacity=".8"/>'
+string = f'<path d="M28 44 Q150 128 272 44" fill="none" stroke="{INK}" stroke-width="3"/>'
 star = 'M150 104 L157 120 L174 121 L161 132 L166 149 L150 139 L134 149 L139 132 L126 121 L143 120 Z'
-br = (f'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160" viewBox="0 0 300 160">{back}{beads}'
-      f'<path d="M150 88 L150 104" stroke="{INK}" stroke-width="4"/>'
+br = (f'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160" viewBox="0 0 300 160">{string}'
+      f'<path d="M150 84 L150 104" stroke="{INK}" stroke-width="4"/>'
+      f'<path d="M100 74 L98 92" stroke="{INK}" stroke-width="3.5"/>{beads}'
       f'<path d="{star}" fill="#F4E1B9" stroke="{INK}" stroke-width="4" stroke-linejoin="round"/>'
-      f'<path d="{heart(96, 110, 16)}" fill="#E7889A" stroke="{INK}" stroke-width="3.5"/></svg>')
+      f'<path d="{heart(97, 104, 15)}" fill="#E7889A" stroke="{INK}" stroke-width="3.5"/></svg>')
 render(br, 300, 160, 3).save(os.path.join(ASSETS, 'collage', 'braccialetto.webp'), lossless=True)
 objects += [('occhiali', W * 0.5, H * 0.3, 1, 0), ('braccialetto', W * 0.5, H * 0.6, 1, 0)]
 with open(os.path.join(ASSETS, 'collage', 'oggetti.txt'), 'w') as f:

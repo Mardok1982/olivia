@@ -45,7 +45,7 @@ public class ColorActivity extends Activity {
         top.addView(badge, new LinearLayout.LayoutParams(-2, UI.dp(this, 52)));
         col.addView(top);
 
-        message = UI.text(this, "Trascina un secchiello sul pezzo da colorare", UI.sans, 14, UI.INK);
+        message = UI.text(this, "Trascina un secchiello sul pezzo da colorare: il disegno va colorato tutto", UI.sans, 14, UI.INK);
         message.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
         ml.topMargin = UI.dp(this, 12);

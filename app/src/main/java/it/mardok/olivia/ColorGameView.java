@@ -47,8 +47,9 @@ public class ColorGameView extends View {
     private int[] pieceBucket;       // indice 1..n
     private Rect[] pieceBox;
     private boolean[] filled;
-    public int[] bucketColors = {UI.PINK, UI.SKY, UI.BROWN, UI.RED};
-    public String[] bucketNames = {"", "", "", ""};
+    public int[] bucketColors = new int[0];
+    public String[] bucketNames = new String[0];
+    private int nb;                  // numero di secchielli
     private int total, done;
     private Listener listener;
 
@@ -97,7 +98,7 @@ public class ColorGameView extends View {
             f[1] = -rnd.nextFloat() * 0.6f;
             f[2] = 0.25f + rnd.nextFloat() * 0.35f;
             f[3] = rnd.nextFloat() * 360;
-            f[4] = rnd.nextInt(4);
+            f[4] = rnd.nextInt(7);
         }
     }
 
@@ -115,22 +116,29 @@ public class ColorGameView extends View {
 
     private void load(Context c) {
         List<int[]> pieces = new ArrayList<>();
-        int bi = 0;
+        List<Integer> cols = new ArrayList<>();
+        List<String> names = new ArrayList<>();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(
                 c.getAssets().open("colora/pezzi.txt"), "UTF-8"))) {
             String ln;
             while ((ln = br.readLine()) != null) {
                 String[] p = ln.trim().split("\\|");
-                if (p[0].equals("C") && bi < 4) {
-                    bucketColors[bi] = Color.parseColor(p[1]);
-                    bucketNames[bi] = p[2];
-                    bi++;
+                if (p[0].equals("C")) {
+                    cols.add(Color.parseColor(p[1]));
+                    names.add(p[2]);
                 } else if (p[0].equals("P")) {
                     pieces.add(new int[]{Integer.parseInt(p[1]), Integer.parseInt(p[2])});
                 }
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
+        }
+        nb = cols.size();
+        bucketColors = new int[nb];
+        bucketNames = new String[nb];
+        for (int i = 0; i < nb; i++) {
+            bucketColors[i] = cols.get(i);
+            bucketNames[i] = names.get(i);
         }
         total = pieces.size();
         pieceBucket = new int[total + 1];
@@ -185,8 +193,18 @@ public class ColorGameView extends View {
         invalidate();
     }
 
+    private static final int PER_ROW = 4;
+
+    private int rows() {
+        return (nb + PER_ROW - 1) / PER_ROW;
+    }
+
+    private float rowH() {
+        return UI.dpf(getContext(), 92);
+    }
+
     private float bucketArea() {
-        return UI.dpf(getContext(), 120);
+        return rowH() * rows() + UI.dpf(getContext(), 8);
     }
 
     @Override
@@ -202,12 +220,25 @@ public class ColorGameView extends View {
         toView.invert(toImg);
     }
 
-    private float bucketX(int i) {
-        return getWidth() / 4f * (i + 0.5f);
+    private int rowOf(int i) {
+        return i / PER_ROW;
     }
 
-    private float bucketY() {
-        return getHeight() - bucketArea() / 2f - UI.dpf(getContext(), 6);
+    private int inRow(int r) {
+        return Math.min(PER_ROW, nb - r * PER_ROW);
+    }
+
+    private float bucketX(int i) {
+        int r = rowOf(i), n = inRow(r);
+        float step = getWidth() / (float) PER_ROW;
+        float start = (getWidth() - step * n) / 2f;
+        return start + step * (i - r * PER_ROW + 0.5f);
+    }
+
+    /** Centro del secchiello (la scritta va sotto). */
+    private float bucketY(int i) {
+        float top = getHeight() - bucketArea();
+        return top + rowH() * rowOf(i) + rowH() * 0.42f;
     }
 
     @Override
@@ -246,9 +277,9 @@ public class ColorGameView extends View {
         c.drawRect(figRect, frame);
         c.restore();
 
-        for (int i = 0; i < 4; i++) {
-            drawBucket(c, bucketX(i), bucketY(), i, i == dragging ? 0.35f : 1f);
-            c.drawText(bucketNames[i].toUpperCase(), bucketX(i), getHeight() - UI.dpf(getContext(), 4), label);
+        for (int i = 0; i < nb; i++) {
+            drawBucket(c, bucketX(i), bucketY(i), i, i == dragging ? 0.35f : 1f, 0.78f);
+            c.drawText(bucketNames[i].toUpperCase(), bucketX(i), bucketY(i) + UI.dpf(getContext(), 42), label);
         }
 
         if (dragging >= 0) {
@@ -256,7 +287,7 @@ public class ColorGameView extends View {
             float dr = UI.dpf(getContext(), 11);
             c.drawCircle(dragX, dragY, dr, fill);
             c.drawCircle(dragX, dragY, dr, line);
-            drawBucket(c, dragX + UI.dpf(getContext(), 26), dragY - UI.dpf(getContext(), 62), dragging, 1f);
+            drawBucket(c, dragX + UI.dpf(getContext(), 26), dragY - UI.dpf(getContext(), 62), dragging, 1f, 1f);
         }
 
         if (completeAt > 0) {
@@ -269,7 +300,7 @@ public class ColorGameView extends View {
                 c.save();
                 c.translate(x, y);
                 c.rotate(f[3] + t * 200);
-                fill.setColor(bucketColors[(int) f[4]]);
+                fill.setColor(bucketColors[(int) f[4] % Math.max(1, nb)]);
                 float a = UI.dpf(getContext(), 7);
                 r.set(-a, -a * 1.6f, a, a * 1.6f);
                 c.drawOval(r, fill);
@@ -323,8 +354,8 @@ public class ColorGameView extends View {
         }
     }
 
-    private void drawBucket(Canvas c, float x, float y, int i, float alpha) {
-        float u = UI.dpf(getContext(), 1);
+    private void drawBucket(Canvas c, float x, float y, int i, float alpha, float scale) {
+        float u = UI.dpf(getContext(), 1) * scale;
         int a = (int) (alpha * 255);
         c.save();
         c.translate(x, y);
@@ -358,9 +389,19 @@ public class ColorGameView extends View {
     }
 
     private int bucketAt(float x, float y) {
-        if (y < getHeight() - bucketArea() - UI.dpf(getContext(), 10)) return -1;
-        int i = (int) (x / (getWidth() / 4f));
-        return Math.max(0, Math.min(3, i));
+        float top = getHeight() - bucketArea();
+        if (y < top - UI.dpf(getContext(), 6)) return -1;
+        int r = Math.max(0, Math.min(rows() - 1, (int) ((y - top) / rowH())));
+        int best = -1;
+        float bestD = Float.MAX_VALUE;
+        for (int i = r * PER_ROW; i < r * PER_ROW + inRow(r); i++) {
+            float d = Math.abs(bucketX(i) - x);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        return bestD < getWidth() / (float) PER_ROW * 0.6f ? best : -1;
     }
 
     @Override
@@ -419,7 +460,7 @@ public class ColorGameView extends View {
         toImg.mapPoints(pt);
         int id = pieceAt((int) pt[0], (int) pt[1]);
         if (id <= 0) {
-            if (listener != null) listener.onMessage("Questa parte non si colora: prova cielo, capelli, pantaloni o labbra");
+            if (listener != null) listener.onMessage("Lascia il colore su un pezzo del disegno");
             return;
         }
         if (filled[id]) {

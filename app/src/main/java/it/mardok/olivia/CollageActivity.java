@@ -64,7 +64,7 @@ public class CollageActivity extends Activity {
         bl.topMargin = UI.dp(this, 6);
         col.addView(board, bl);
 
-        TextView hint = UI.text(this, "Sposta luna e nuvole, trascina in su occhiali e braccialetto · due dita per ruotare e ingrandire · nel cestino per togliere",
+        TextView hint = UI.text(this, "Trascina in su luna, nuvole, occhiali e braccialetto · due dita per ruotare e ingrandire · nel cestino per togliere",
                 UI.sans, 11.5f, UI.INK);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
@@ -77,7 +77,7 @@ public class CollageActivity extends Activity {
         LinearLayout strip = new LinearLayout(this);
         strip.setGravity(Gravity.CENTER_VERTICAL);
         strip.setPadding(UI.dp(this, 6), UI.dp(this, 4), UI.dp(this, 6), UI.dp(this, 4));
-        String[] order = {"occhiali", "braccialetto", "luna", "nuvola1", "nuvola2", "nuvola3"};
+        String[] order = {"luna", "nuvola1", "nuvola2", "nuvola3", "occhiali", "braccialetto"};
         for (int i = 0; i < order.length; i++) {
             CollageView.Kind kind = board.kinds.get(order[i]);
             if (kind == null) continue;

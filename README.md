@@ -4,8 +4,8 @@ Gioco per Android dedicato a Olivia Rodrigo, in stile collage illustrato: colori
 
 ## I tre giochi
 - **Quiz a tempo**: ogni sessione ha 4 domande con 4 risposte (una sola giusta) e 15 secondi per rispondere. Con almeno 3 risposte esatte si vince e parte un **mini video di 10 secondi**: adesivi collage che entrano a tempo di musica, vinile che gira e il titolo di una sua canzone, con un pulsante per ascoltarla su Spotify. La banca domande ha 44 domande (11 sessioni), poi si rimescolano.
-- **Colora le parti**: l'illustrazione parte con cielo, capelli, pantaloni e labbra in bianco (25 pezzi). Trascina uno dei 4 secchielli (lilla, marrone, malva, rosso) sul pezzo: se il colore è giusto il pezzo si riempie con i colori originali del disegno, altrimenti l'immagine trema.
-- **Collage**: luna e nuvole si possono spostare (stanno dietro la ragazza), occhiali a cuore e braccialetto si trascinano dal vassoio e stanno davanti. Due dita per ruotare e ingrandire, trascina nel cestino per togliere, "Salva" per metterlo in galleria (Android 10+).
+- **Colora le parti**: il disegno parte tutto in bianco e nero (58 pezzi). Trascina uno dei 7 secchielli (lilla, marrone, malva, rosso, pesca, crema, rosa) sul pezzo: se il colore è giusto il pezzo si riempie con i colori originali del disegno, altrimenti l'immagine trema. Colorando tutti i pezzi torna l'illustrazione completa.
+- **Collage**: la scena parte con il cielo vuoto e la ragazza; dal vassoio si trascinano luna e nuvole (vanno dietro la ragazza), occhiali a cuore e braccialetto (vanno davanti). Due dita per ruotare e ingrandire, trascina nel cestino per togliere, "Salva" per metterlo in galleria (Android 10+).
 
 ## Scaricare l'APK
 Ogni push su `main` compila l'app e la pubblica qui:
