@@ -115,21 +115,11 @@ def main():
     os.makedirs(out, exist_ok=True)
     sky_clouds = [(-80, 330, 520), (60, 430, 360), (640, 230, 480), (720, 820, 420), (-60, 1150, 380),
                   (560, 1500, 520), (40, 1860, 400), (700, 2080, 360)]
-    scene('#5BB8DE', '#DCEBEA', '#F6EDD3', 3, sky_clouds,
-          scraps=[(900, 150, 380, 170, -12), (120, 1320, 420, 190, 9), (980, 1820, 300, 150, -20)]).save(os.path.join(out, 'bg_cielo.webp'), quality=88)
+    scene('#5BB8DE', '#DCEBEA', '#F6EDD3', 3, sky_clouds).save(os.path.join(out, 'bg_cielo.webp'), quality=88)
     pink_clouds = [(-60, 380, 460), (660, 300, 440), (500, 1000, 520), (-80, 1500, 480), (620, 1960, 460)]
-    scene('#EE7F95', '#F6EDD3', '#FFFDF5', 7, pink_clouds, daisies=3,
-          scraps=[(140, 160, 400, 170, 10), (960, 1200, 360, 170, -14), (200, 2000, 380, 160, 6)]).save(os.path.join(out, 'bg_rosa.webp'), quality=88)
+    scene('#EE7F95', '#F6EDD3', '#FFFDF5', 7, pink_clouds, daisies=3).save(os.path.join(out, 'bg_rosa.webp'), quality=88)
     cream_clouds = [(-80, 300, 440), (700, 420, 400), (-40, 1900, 420), (660, 2100, 440)]
-    scene('#F6EDD3', '#BFE3F2', '#EE7F95', 11, cream_clouds,
-          scraps=[(980, 120, 360, 150, 14), (90, 1050, 300, 140, -10), (1000, 1600, 320, 150, 8)]).save(os.path.join(out, 'bg_crema.webp'), quality=88)
-
-    # striscia di cartone strappato da mettere dietro il titolo del menu
-    strip = f'<svg xmlns="http://www.w3.org/2000/svg" width="700" height="260" viewBox="-350 -130 700 260">{torn(0, 0, 640, 200, 0, 99)}</svg>'
-    sim = svg_to_img(strip, 700, 260)
-    a_ = np.asarray(sim).astype(np.int16)
-    a_[..., :3] += np.random.default_rng(4).normal(0, 10, a_.shape[:2]).astype(np.int16)[..., None]
-    Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(out, 'strappo.webp'), quality=90)
+    scene('#F6EDD3', '#BFE3F2', '#EE7F95', 11, cream_clouds).save(os.path.join(out, 'bg_crema.webp'), quality=88)
 
     # texture di grana trasparente (sovrapposta alle illustrazioni disegnate dall'app)
     rng = np.random.default_rng(5)

@@ -49,21 +49,12 @@ public class MainActivity extends Activity {
         col.setPadding(pad, pad, pad, pad);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        // striscia di cartone strappato dietro al titolo
-        FrameLayout titleBox = new FrameLayout(this);
-        ImageView scrap = new ImageView(this);
-        scrap.setImageResource(R.drawable.strappo);
-        scrap.setScaleType(ImageView.ScaleType.FIT_XY);
-        scrap.setRotation(4f);
-        FrameLayout.LayoutParams scl = new FrameLayout.LayoutParams(UI.dp(this, 300), UI.dp(this, 96), Gravity.CENTER);
-        titleBox.addView(scrap, scl);
         UI.PaperButton titleCard = UI.button(this, "OLIVIA", UI.CREAM, 60);
         titleCard.setTypeface(UI.display);
         titleCard.setClickable(false);
         titleCard.setRotation(-3f);
         titleCard.setPadding(UI.dp(this, 34), UI.dp(this, 16), UI.dp(this, 39), UI.dp(this, 21));
-        titleBox.addView(titleCard, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        col.addView(titleBox, new LinearLayout.LayoutParams(-2, UI.dp(this, 140)));
+        col.addView(titleCard, new LinearLayout.LayoutParams(-2, -2));
 
         TextView sub = UI.text(this, "FAN GAME  ·  QUIZ  ·  COLORI  ·  COLLAGE", UI.sansBold, 12, UI.INK);
         sub.setLetterSpacing(0.08f);
