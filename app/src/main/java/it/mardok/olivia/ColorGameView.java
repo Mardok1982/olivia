@@ -1,21 +1,32 @@
 package it.mardok.olivia;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 /**
- * "Colora le parti": la figura in alto, quattro secchielli in basso.
- * Si trascina un secchiello sopra una zona: se il colore è quello giusto la zona si riempie.
+ * "Colora le parti" sull'illustrazione (assets/colora, preparata da art/prep.py).
+ * Si trascina un secchiello sopra un pezzo bianco: se il colore è giusto il pezzo si riempie
+ * con i colori originali del disegno, partendo dal punto in cui lo si lascia.
  */
 public class ColorGameView extends View {
 
@@ -27,19 +38,33 @@ public class ColorGameView extends View {
         void onComplete();
     }
 
-    private final Figure fig;
-    private final float[] progress, cx, cy;
-    private final long[] fillStart;
-    private final int total;
-    private int done;
+    private static final long FILL_MS = 450;
+
+    private Bitmap current;          // disegno con i pezzi già colorati
+    private Bitmap full;             // disegno originale
+    private byte[] labels;           // numero del pezzo per ogni pixel
+    private int imgW, imgH;
+    private int[] pieceBucket;       // indice 1..n
+    private Rect[] pieceBox;
+    private boolean[] filled;
+    public int[] bucketColors = {UI.PINK, UI.SKY, UI.BROWN, UI.RED};
+    public String[] bucketNames = {"", "", "", ""};
+    private int total, done;
     private Listener listener;
 
-    private final Paint grain;
+    // pezzo che si sta riempiendo
+    private Bitmap animLayer;
+    private int animPiece = -1;
+    private float animX, animY;
+    private long animStart;
+    private final Path clip = new Path();
+
+    private final Paint bmpP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Matrix toFig = new Matrix(), toView = new Matrix();
+    private final Matrix toImg = new Matrix(), toView = new Matrix();
     private final RectF figRect = new RectF();
     private final RectF r = new RectF();
     private final Path bucketBody = new Path();
@@ -53,14 +78,7 @@ public class ColorGameView extends View {
 
     public ColorGameView(Context c) {
         super(c);
-        fig = Figure.get(c);
-        int n = fig.items.size();
-        progress = new float[n];
-        cx = new float[n];
-        cy = new float[n];
-        fillStart = new long[n];
-        total = fig.regionCount();
-        grain = UI.grainPaint(c);
+        load(c);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeJoin(Paint.Join.ROUND);
         line.setStrokeCap(Paint.Cap.ROUND);
@@ -83,15 +101,86 @@ public class ColorGameView extends View {
         }
     }
 
+    private static Bitmap asset(Context c, String name, boolean mutable) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        o.inMutable = mutable;
+        o.inScaled = false;
+        try (InputStream is = c.getAssets().open(name)) {
+            return BitmapFactory.decodeStream(is, null, o);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void load(Context c) {
+        List<int[]> pieces = new ArrayList<>();
+        int bi = 0;
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(
+                c.getAssets().open("colora/pezzi.txt"), "UTF-8"))) {
+            String ln;
+            while ((ln = br.readLine()) != null) {
+                String[] p = ln.trim().split("\\|");
+                if (p[0].equals("C") && bi < 4) {
+                    bucketColors[bi] = Color.parseColor(p[1]);
+                    bucketNames[bi] = p[2];
+                    bi++;
+                } else if (p[0].equals("P")) {
+                    pieces.add(new int[]{Integer.parseInt(p[1]), Integer.parseInt(p[2])});
+                }
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        total = pieces.size();
+        pieceBucket = new int[total + 1];
+        for (int[] p : pieces) pieceBucket[p[0]] = p[1];
+
+        full = asset(c, "colora/full.webp", false);
+        current = asset(c, "colora/base.webp", true);
+        imgW = full.getWidth();
+        imgH = full.getHeight();
+        Bitmap lb = asset(c, "colora/label.png", false);
+        int[] px = new int[imgW * imgH];
+        lb.getPixels(px, 0, imgW, 0, 0, imgW, imgH);
+        lb.recycle();
+        labels = new byte[px.length];
+        int[] minX = new int[total + 1], minY = new int[total + 1], maxX = new int[total + 1], maxY = new int[total + 1];
+        for (int i = 0; i <= total; i++) {
+            minX[i] = minY[i] = Integer.MAX_VALUE;
+            maxX[i] = maxY[i] = -1;
+        }
+        for (int y = 0, i = 0; y < imgH; y++) {
+            for (int x = 0; x < imgW; x++, i++) {
+                int id = (px[i] >> 16) & 0xFF;
+                if (id > total) id = 0;
+                labels[i] = (byte) id;
+                if (id > 0) {
+                    if (x < minX[id]) minX[id] = x;
+                    if (x > maxX[id]) maxX[id] = x;
+                    if (y < minY[id]) minY[id] = y;
+                    if (y > maxY[id]) maxY[id] = y;
+                }
+            }
+        }
+        pieceBox = new Rect[total + 1];
+        for (int i = 1; i <= total; i++) {
+            pieceBox[i] = maxX[i] < 0 ? new Rect(0, 0, 1, 1) : new Rect(minX[i], minY[i], maxX[i] + 1, maxY[i] + 1);
+        }
+        filled = new boolean[total + 1];
+    }
+
     public void setListener(Listener l) {
         listener = l;
         if (l != null) l.onProgress(done, total);
     }
 
     public void reset() {
-        for (int i = 0; i < progress.length; i++) progress[i] = 0;
+        current = asset(getContext(), "colora/base.webp", true);
+        filled = new boolean[total + 1];
         done = 0;
         completeAt = -1;
+        animPiece = -1;
         if (listener != null) listener.onProgress(0, total);
         invalidate();
     }
@@ -102,20 +191,19 @@ public class ColorGameView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        float pad = UI.dpf(getContext(), 18);
+        float pad = UI.dpf(getContext(), 14);
         float availW = w - pad * 2, availH = h - bucketArea() - pad * 2;
-        float s = Math.min(availW / fig.width, availH / fig.height);
-        float fw = fig.width * s, fh = fig.height * s;
+        float s = Math.min(availW / imgW, availH / imgH);
+        float fw = imgW * s, fh = imgH * s;
         figRect.set((w - fw) / 2, pad + (availH - fh) / 2, (w + fw) / 2, pad + (availH + fh) / 2);
         toView.reset();
         toView.postScale(s, s);
         toView.postTranslate(figRect.left, figRect.top);
-        toView.invert(toFig);
+        toView.invert(toImg);
     }
 
     private float bucketX(int i) {
-        float step = getWidth() / 4f;
-        return step * (i + 0.5f);
+        return getWidth() / 4f * (i + 0.5f);
     }
 
     private float bucketY() {
@@ -126,55 +214,51 @@ public class ColorGameView extends View {
     protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis();
         boolean animating = false;
-
-        // figura (con tremolio se il colore è sbagliato)
         float shake = 0;
         long sd = now - shakeStart;
         if (sd < 350) {
             shake = (float) Math.sin(sd / 22.0) * UI.dpf(getContext(), 7) * (1 - sd / 350f);
             animating = true;
         }
-        for (int i = 0; i < progress.length; i++) {
-            if (progress[i] > 0 && progress[i] < 1) {
-                progress[i] = Math.min(1f, (now - fillStart[i]) / 420f);
-                animating = true;
-            }
-        }
+
         c.save();
         c.translate(shake, 0);
-        // ombra piena del "cartoncino"
         float off = UI.dpf(getContext(), 7);
         fill.setColor(UI.INK);
         c.drawRect(figRect.left + off, figRect.top + off, figRect.right + off, figRect.bottom + off, fill);
         c.save();
-        c.clipRect(figRect);
         c.concat(toView);
-        fig.draw(c, progress, cx, cy, true);
+        c.drawBitmap(current, 0, 0, bmpP);
+        if (animPiece > 0 && animLayer != null) {
+            float p = Math.min(1f, (now - animStart) / (float) FILL_MS);
+            Rect b = pieceBox[animPiece];
+            float maxR = (float) Math.hypot(Math.max(animX - b.left, b.right - animX), Math.max(animY - b.top, b.bottom - animY));
+            clip.reset();
+            clip.addCircle(animX, animY, Math.max(1f, maxR * p), Path.Direction.CW);
+            c.save();
+            c.clipPath(clip);
+            c.drawBitmap(animLayer, b.left, b.top, bmpP);
+            c.restore();
+            if (p >= 1f) commitAnim();
+            else animating = true;
+        }
         c.restore();
-        c.drawRect(figRect, grain);
         c.drawRect(figRect, frame);
         c.restore();
 
-        // secchielli
         for (int i = 0; i < 4; i++) {
-            if (i == dragging) {
-                drawBucket(c, bucketX(i), bucketY(), i, 0.35f);
-            } else {
-                drawBucket(c, bucketX(i), bucketY(), i, 1f);
-            }
-            c.drawText(UI.BUCKET_NAMES[i].toUpperCase(), bucketX(i), getHeight() - UI.dpf(getContext(), 4), label);
+            drawBucket(c, bucketX(i), bucketY(), i, i == dragging ? 0.35f : 1f);
+            c.drawText(bucketNames[i].toUpperCase(), bucketX(i), getHeight() - UI.dpf(getContext(), 4), label);
         }
 
-        // secchiello trascinato + goccia nel punto di rilascio
         if (dragging >= 0) {
-            fill.setColor(UI.BUCKETS[dragging]);
+            fill.setColor(bucketColors[dragging]);
             float dr = UI.dpf(getContext(), 11);
             c.drawCircle(dragX, dragY, dr, fill);
             c.drawCircle(dragX, dragY, dr, line);
             drawBucket(c, dragX + UI.dpf(getContext(), 26), dragY - UI.dpf(getContext(), 62), dragging, 1f);
         }
 
-        // coriandoli finali
         if (completeAt > 0) {
             float t = (now - completeAt) / 1000f;
             for (float[] f : confetti) {
@@ -185,7 +269,7 @@ public class ColorGameView extends View {
                 c.save();
                 c.translate(x, y);
                 c.rotate(f[3] + t * 200);
-                fill.setColor(UI.BUCKETS[(int) f[4]]);
+                fill.setColor(bucketColors[(int) f[4]]);
                 float a = UI.dpf(getContext(), 7);
                 r.set(-a, -a * 1.6f, a, a * 1.6f);
                 c.drawOval(r, fill);
@@ -196,16 +280,57 @@ public class ColorGameView extends View {
         if (animating) postInvalidateOnAnimation();
     }
 
+    /** Prepara il livello col pezzo colorato (solo i suoi pixel, presi dall'originale). */
+    private void startAnim(int id, float x, float y) {
+        if (animPiece > 0) commitAnim();
+        Rect b = pieceBox[id];
+        int w = b.width(), h = b.height();
+        int[] src = new int[w * h];
+        full.getPixels(src, 0, w, b.left, b.top, w, h);
+        for (int yy = 0; yy < h; yy++) {
+            int row = (b.top + yy) * imgW + b.left;
+            for (int xx = 0; xx < w; xx++) {
+                if ((labels[row + xx] & 0xFF) != id) src[yy * w + xx] = 0;
+            }
+        }
+        animLayer = Bitmap.createBitmap(src, w, h, Bitmap.Config.ARGB_8888);
+        animPiece = id;
+        animX = x;
+        animY = y;
+        animStart = SystemClock.uptimeMillis();
+    }
+
+    /** Copia definitivamente il pezzo nel disegno corrente. */
+    private void commitAnim() {
+        if (animPiece <= 0) return;
+        int id = animPiece;
+        Rect b = pieceBox[id];
+        int w = b.width(), h = b.height();
+        int[] src = new int[w * h], dst = new int[w * h];
+        full.getPixels(src, 0, w, b.left, b.top, w, h);
+        current.getPixels(dst, 0, w, b.left, b.top, w, h);
+        for (int yy = 0; yy < h; yy++) {
+            int row = (b.top + yy) * imgW + b.left;
+            for (int xx = 0; xx < w; xx++) {
+                if ((labels[row + xx] & 0xFF) == id) dst[yy * w + xx] = src[yy * w + xx];
+            }
+        }
+        current.setPixels(dst, 0, w, b.left, b.top, w, h);
+        animPiece = -1;
+        if (animLayer != null) {
+            animLayer.recycle();
+            animLayer = null;
+        }
+    }
+
     private void drawBucket(Canvas c, float x, float y, int i, float alpha) {
         float u = UI.dpf(getContext(), 1);
         int a = (int) (alpha * 255);
         c.save();
         c.translate(x, y);
-        // manico
         line.setAlpha(a);
         r.set(-26 * u, -50 * u, 26 * u, 2 * u);
         c.drawArc(r, 180, 180, false, line);
-        // corpo
         bucketBody.reset();
         bucketBody.moveTo(-30 * u, -22 * u);
         bucketBody.lineTo(30 * u, -22 * u);
@@ -215,8 +340,7 @@ public class ColorGameView extends View {
         fill.setColor(UI.PAPER);
         fill.setAlpha(a);
         c.drawPath(bucketBody, fill);
-        // vernice che cola
-        fill.setColor(UI.BUCKETS[i]);
+        fill.setColor(bucketColors[i]);
         fill.setAlpha(a);
         c.save();
         c.clipPath(bucketBody);
@@ -268,29 +392,49 @@ public class ColorGameView extends View {
         return super.onTouchEvent(e);
     }
 
+    /** Pezzo sotto il punto; se si cade su una linea nera cerca il pezzo più vicino entro pochi pixel. */
+    private int pieceAt(int x, int y) {
+        int rad = Math.max(3, (int) (imgW * 0.012f));
+        int best = 0;
+        int bestD = Integer.MAX_VALUE;
+        for (int dy = -rad; dy <= rad; dy++) {
+            for (int dx = -rad; dx <= rad; dx++) {
+                int xx = x + dx, yy = y + dy;
+                if (xx < 0 || yy < 0 || xx >= imgW || yy >= imgH) continue;
+                int id = labels[yy * imgW + xx] & 0xFF;
+                int d = dx * dx + dy * dy;
+                if (id > 0 && d < bestD) {
+                    bestD = d;
+                    best = id;
+                }
+            }
+        }
+        return best;
+    }
+
     private void drop(int bucket, float x, float y) {
         if (!figRect.contains(x, y)) return;
         pt[0] = x;
         pt[1] = y;
-        toFig.mapPoints(pt);
-        int idx = fig.regionAt(pt[0], pt[1]);
-        if (idx < 0) return;
-        if (progress[idx] > 0) {
+        toImg.mapPoints(pt);
+        int id = pieceAt((int) pt[0], (int) pt[1]);
+        if (id <= 0) {
+            if (listener != null) listener.onMessage("Questa parte non si colora: prova cielo, capelli, pantaloni o labbra");
+            return;
+        }
+        if (filled[id]) {
             if (listener != null) listener.onMessage("Questo pezzo è già colorato ✓");
             return;
         }
-        Figure.Item it = fig.items.get(idx);
-        if (it.bucket != bucket) {
+        if (pieceBucket[id] != bucket) {
             shakeStart = SystemClock.uptimeMillis();
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             if (listener != null) listener.onMessage("Mmh, qui ci vuole un altro colore!");
             invalidate();
             return;
         }
-        cx[idx] = pt[0];
-        cy[idx] = pt[1];
-        fillStart[idx] = SystemClock.uptimeMillis();
-        progress[idx] = 0.001f;
+        filled[id] = true;
+        startAnim(id, pt[0], pt[1]);
         done++;
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (listener != null) {

@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
         String[][] menu = {
                 {"Quiz a tempo", "4 domande, 15 secondi l'una"},
                 {"Colora le parti", "trascina i secchielli"},
-                {"Collage", "fiori, scarpe e adesivi"}
+                {"Collage", "luna, nuvole e accessori"}
         };
         int[] colors = {UI.PINK, UI.PAPER, UI.YELLOW};
         Class<?>[] targets = {QuizActivity.class, ColorActivity.class, CollageActivity.class};

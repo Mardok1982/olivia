@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,7 +19,7 @@ import android.widget.Toast;
 
 import java.io.OutputStream;
 
-/** Collage: si trascinano fiori, scarpe, occhiali… dal vassoio sulla figura. */
+/** Collage: luna e nuvole da spostare, occhiali e braccialetto da aggiungere. */
 public class CollageActivity extends Activity {
 
     private CollageView board;
@@ -49,8 +48,8 @@ public class CollageActivity extends Activity {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
         tl.leftMargin = UI.dp(this, 12);
         top.addView(title, tl);
-        UI.PaperButton clear = UI.button(this, "Svuota", UI.PAPER, 14);
-        clear.setOnClickListener(v -> board.clear());
+        UI.PaperButton clear = UI.button(this, "Ricomincia", UI.PAPER, 14);
+        clear.setOnClickListener(v -> board.reset());
         top.addView(clear, new LinearLayout.LayoutParams(-2, UI.dp(this, 52)));
         UI.PaperButton save = UI.button(this, "Salva", UI.PINK, 14);
         save.setOnClickListener(v -> save());
@@ -64,7 +63,7 @@ public class CollageActivity extends Activity {
         bl.topMargin = UI.dp(this, 6);
         col.addView(board, bl);
 
-        TextView hint = UI.text(this, "Trascina gli adesivi in su · due dita per ruotare e ingrandire · nel cestino per togliere",
+        TextView hint = UI.text(this, "Sposta luna e nuvole, trascina in su occhiali e braccialetto · due dita per ruotare e ingrandire · nel cestino per togliere",
                 UI.sans, 11.5f, UI.INK);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
@@ -77,13 +76,16 @@ public class CollageActivity extends Activity {
         LinearLayout strip = new LinearLayout(this);
         strip.setGravity(Gravity.CENTER_VERTICAL);
         strip.setPadding(UI.dp(this, 6), UI.dp(this, 4), UI.dp(this, 6), UI.dp(this, 4));
-        for (int i = 0; i < Stickers.ALL.length; i++) {
-            Bitmap bmp = BitmapFactory.decodeResource(getResources(), Stickers.ALL[i]);
+        String[] order = {"occhiali", "braccialetto", "luna", "nuvola1", "nuvola2", "nuvola3"};
+        for (int i = 0; i < order.length; i++) {
+            CollageView.Kind kind = board.kinds.get(order[i]);
+            if (kind == null) continue;
             ImageView iv = new ImageView(this);
-            iv.setImageBitmap(bmp);
+            iv.setImageBitmap(kind.bmp);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setPadding(UI.dp(this, 4), UI.dp(this, 4), UI.dp(this, 4), UI.dp(this, 4));
             iv.setRotation(i % 2 == 0 ? -6 : 6);
-            attachDrag(iv, bmp);
+            attachDrag(iv, kind);
             LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(UI.dp(this, 78), UI.dp(this, 78));
             il.rightMargin = UI.dp(this, 4);
             strip.addView(iv, il);
@@ -106,7 +108,7 @@ public class CollageActivity extends Activity {
      * l'adesivo si stacca e segue il dito sul tavolo.
      */
     @SuppressLint("ClickableViewAccessibility")
-    private void attachDrag(ImageView iv, Bitmap bmp) {
+    private void attachDrag(ImageView iv, CollageView.Kind kind) {
         final float[] down = new float[2];
         final boolean[] dragging = {false};
         iv.setOnTouchListener((v, e) -> {
@@ -123,7 +125,7 @@ public class CollageActivity extends Activity {
                             dragging[0] = true;
                             tray.requestDisallowInterceptTouchEvent(true);
                             board.getLocationOnScreen(boardPos);
-                            board.startExternal(bmp, e.getRawX() - boardPos[0], e.getRawY() - boardPos[1]);
+                            board.startExternal(kind, e.getRawX() - boardPos[0], e.getRawY() - boardPos[1]);
                             v.animate().scaleX(0.8f).scaleY(0.8f).setDuration(120).start();
                         } else if (Math.abs(dx) > UI.dpf(this, 10)) {
                             return false;
@@ -143,7 +145,7 @@ public class CollageActivity extends Activity {
                     } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                         // un semplice tocco: l'adesivo atterra al centro della figura
                         board.getLocationOnScreen(boardPos);
-                        board.startExternal(bmp, board.getWidth() / 2f, board.getHeight() / 2f);
+                        board.startExternal(kind, board.getWidth() / 2f, board.getHeight() / 2f);
                         board.endExternal(board.getWidth() / 2f, board.getHeight() / 2f);
                     }
                     dragging[0] = false;
@@ -154,10 +156,6 @@ public class CollageActivity extends Activity {
     }
 
     private void save() {
-        if (board.isEmpty()) {
-            Toast.makeText(this, "Aggiungi prima qualche adesivo!", Toast.LENGTH_SHORT).show();
-            return;
-        }
         if (Build.VERSION.SDK_INT < 29) {
             Toast.makeText(this, "Il salvataggio in galleria richiede Android 10 o successivo", Toast.LENGTH_LONG).show();
             return;

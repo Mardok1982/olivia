@@ -2,6 +2,7 @@ package it.mardok.olivia;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -9,31 +10,49 @@ import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Tavolo del collage: la figura colorata al centro e gli adesivi sopra.
+ * Collage sull'illustrazione (assets/collage, preparata da art/prep.py).
+ * Luna e nuvole stanno DIETRO la ragazza, occhiali e braccialetto DAVANTI.
  * Un dito sposta, due dita ruotano e ingrandiscono, trascinando nel cestino si toglie.
  */
 public class CollageView extends View {
 
-    static class Item {
-        Bitmap bmp;
-        float x, y, scale, rot;
+    /** Un oggetto del vassoio. */
+    public static class Kind {
+        public String name;
+        public Bitmap bmp;
+        public boolean front;
+        float startX, startY;
+        boolean startPlaced;
     }
 
-    private final Figure fig;
+    static class Item {
+        Kind kind;
+        float x, y, scale = 1f, rot;   // coordinate dell'immagine
+    }
+
+    public final Map<String, Kind> kinds = new LinkedHashMap<>();
     private final List<Item> items = new ArrayList<>();
+    private final Bitmap sky, girl;
+    private final int imgW, imgH;
+
     private final Paint bmpP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint grain;
     private final RectF figRect = new RectF();
     private final RectF r = new RectF();
-    private final Matrix toView = new Matrix();
-    private final Matrix inv = new Matrix();
+    private final Matrix toView = new Matrix(), toImg = new Matrix(), inv = new Matrix();
     private final float[] pt = new float[2];
+    private float viewScale = 1f;
 
     private Item active;
     private boolean external, overTrash, hideUi;
@@ -43,35 +62,76 @@ public class CollageView extends View {
 
     public CollageView(Context c) {
         super(c);
-        fig = Figure.get(c);
-        grain = UI.grainPaint(c);
+        sky = asset(c, "collage/sfondo.webp");
+        girl = asset(c, "collage/figura.webp");
+        imgW = sky.getWidth();
+        imgH = sky.getHeight();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(
+                c.getAssets().open("collage/oggetti.txt"), "UTF-8"))) {
+            String ln;
+            while ((ln = br.readLine()) != null) {
+                if (ln.startsWith("#") || ln.trim().isEmpty()) continue;
+                String[] p = ln.trim().split("\\|");
+                Kind k = new Kind();
+                k.name = p[0];
+                k.startX = Float.parseFloat(p[1]);
+                k.startY = Float.parseFloat(p[2]);
+                k.front = p[3].equals("1");
+                k.startPlaced = p[4].equals("1");
+                k.bmp = asset(c, "collage/" + k.name + ".webp");
+                kinds.put(k.name, k);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
         frame.setStyle(Paint.Style.STROKE);
         frame.setStrokeWidth(UI.dpf(c, 3f));
         frame.setColor(UI.INK);
+        reset();
+    }
+
+    static Bitmap asset(Context c, String name) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        o.inScaled = false;
+        try (InputStream is = c.getAssets().open(name)) {
+            return BitmapFactory.decodeStream(is, null, o);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** Torna alla scena di partenza: luna e nuvole al loro posto, niente accessori. */
+    public void reset() {
+        items.clear();
+        for (Kind k : kinds.values()) {
+            if (!k.startPlaced) continue;
+            Item it = new Item();
+            it.kind = k;
+            it.x = k.startX;
+            it.y = k.startY;
+            items.add(it);
+        }
+        invalidate();
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        float pad = UI.dpf(getContext(), 14);
-        float s = Math.min((w - pad * 2) / fig.width, (h - pad * 2) / fig.height);
-        float fw = fig.width * s, fh = fig.height * s;
+        float pad = UI.dpf(getContext(), 12);
+        float s = Math.min((w - pad * 2) / imgW, (h - pad * 2) / imgH);
+        viewScale = s;
+        float fw = imgW * s, fh = imgH * s;
         figRect.set((w - fw) / 2, (h - fh) / 2, (w + fw) / 2, (h + fh) / 2);
         toView.reset();
         toView.postScale(s, s);
         toView.postTranslate(figRect.left, figRect.top);
+        toView.invert(toImg);
     }
 
-    public void clear() {
-        items.clear();
-        invalidate();
-    }
-
-    public boolean isEmpty() {
-        return items.isEmpty();
-    }
-
-    private float defaultScale(Bitmap b) {
-        return figRect.width() * 0.3f / Math.max(b.getWidth(), b.getHeight());
+    private void toImage(float vx, float vy) {
+        pt[0] = vx;
+        pt[1] = vy;
+        toImg.mapPoints(pt);
     }
 
     private float trashR() {
@@ -86,31 +146,31 @@ public class CollageView extends View {
         return getHeight() - UI.dpf(getContext(), 46);
     }
 
-    // ------------------------------------------------------------------ adesivi trascinati dal vassoio
+    // ------------------------------------------------------------------ oggetti trascinati dal vassoio (coordinate della view)
 
-    public void startExternal(Bitmap b, float x, float y) {
+    public void startExternal(Kind k, float vx, float vy) {
         Item it = new Item();
-        it.bmp = b;
-        it.x = x;
-        it.y = y;
-        it.scale = defaultScale(b);
-        it.rot = (float) (Math.random() * 24 - 12);
+        it.kind = k;
+        toImage(vx, vy);
+        it.x = pt[0];
+        it.y = pt[1];
         items.add(it);
         active = it;
         external = true;
         invalidate();
     }
 
-    public void moveExternal(float x, float y) {
+    public void moveExternal(float vx, float vy) {
         if (!external || active == null) return;
-        active.x = x;
-        active.y = y;
+        toImage(vx, vy);
+        active.x = pt[0];
+        active.y = pt[1];
         invalidate();
     }
 
-    public void endExternal(float x, float y) {
+    public void endExternal(float vx, float vy) {
         if (!external || active == null) return;
-        if (x < 0 || y < 0 || x > getWidth() || y > getHeight()) items.remove(active);
+        if (vx < 0 || vy < 0 || vx > getWidth() || vy > getHeight()) items.remove(active);
         active = null;
         external = false;
         invalidate();
@@ -120,12 +180,16 @@ public class CollageView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        float off = UI.dpf(getContext(), 7);
+        fill.setColor(UI.INK);
+        c.drawRect(figRect.left + off, figRect.top + off, figRect.right + off, figRect.bottom + off, fill);
         drawScene(c);
+        c.drawRect(figRect, frame);
         if (!hideUi && active != null && !external) {
-            // cestino visibile durante lo spostamento
+            float rr = trashR() * (overTrash ? 1.2f : 1f);
             fill.setColor(overTrash ? UI.RED : UI.PAPER);
-            c.drawCircle(trashX(), trashY(), trashR() * (overTrash ? 1.2f : 1f), fill);
-            c.drawCircle(trashX(), trashY(), trashR() * (overTrash ? 1.2f : 1f), frame);
+            c.drawCircle(trashX(), trashY(), rr, fill);
+            c.drawCircle(trashX(), trashY(), rr, frame);
             float u = UI.dpf(getContext(), 1);
             r.set(trashX() - 11 * u, trashY() - 8 * u, trashX() + 11 * u, trashY() + 14 * u);
             c.drawRect(r, frame);
@@ -135,57 +199,65 @@ public class CollageView extends View {
     }
 
     private void drawScene(Canvas c) {
-        float off = UI.dpf(getContext(), 7);
-        fill.setColor(UI.INK);
-        c.drawRect(figRect.left + off, figRect.top + off, figRect.right + off, figRect.bottom + off, fill);
         c.save();
         c.clipRect(figRect);
         c.concat(toView);
-        fig.draw(c, null, null, null, false);
+        c.drawBitmap(sky, 0, 0, bmpP);
+        for (Item it : items) if (!it.kind.front) drawItem(c, it);
+        c.drawBitmap(girl, 0, 0, bmpP);
+        for (Item it : items) if (it.kind.front) drawItem(c, it);
         c.restore();
-        c.drawRect(figRect, grain);
-        c.drawRect(figRect, frame);
-        for (Item it : items) {
-            c.save();
-            c.translate(it.x, it.y);
-            c.rotate(it.rot);
-            c.scale(it.scale, it.scale);
-            c.drawBitmap(it.bmp, -it.bmp.getWidth() / 2f, -it.bmp.getHeight() / 2f, bmpP);
-            c.restore();
-        }
     }
 
-    /** Immagine del collage (solo il cartoncino con la figura e gli adesivi). */
+    private void drawItem(Canvas c, Item it) {
+        Bitmap b = it.kind.bmp;
+        c.save();
+        c.translate(it.x, it.y);
+        c.rotate(it.rot);
+        c.scale(it.scale, it.scale);
+        c.drawBitmap(b, -b.getWidth() / 2f, -b.getHeight() / 2f, bmpP);
+        c.restore();
+    }
+
+    /** Immagine del collage alla risoluzione dell'illustrazione. */
     public Bitmap snapshot() {
-        Bitmap b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        Bitmap b = Bitmap.createBitmap(imgW, imgH, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
-        c.drawColor(UI.CREAM);
-        hideUi = true;
-        drawScene(c);
-        hideUi = false;
+        c.drawBitmap(sky, 0, 0, bmpP);
+        for (Item it : items) if (!it.kind.front) drawItem(c, it);
+        c.drawBitmap(girl, 0, 0, bmpP);
+        for (Item it : items) if (it.kind.front) drawItem(c, it);
         return b;
     }
 
     // ------------------------------------------------------------------ tocco
 
-    private Item hit(float x, float y) {
+    private boolean hitItem(Item it, float x, float y) {
+        Bitmap b = it.kind.bmp;
+        inv.reset();
+        inv.postTranslate(-it.x, -it.y);
+        inv.postRotate(-it.rot);
+        inv.postScale(1 / it.scale, 1 / it.scale);
+        float[] q = {x, y};
+        inv.mapPoints(q);
+        float hw = b.getWidth() / 2f, hh = b.getHeight() / 2f;
+        if (q[0] <= -hw || q[0] >= hw || q[1] <= -hh || q[1] >= hh) return false;
+        int px = (int) (q[0] + hw), py = (int) (q[1] + hh);
+        return px >= 0 && py >= 0 && px < b.getWidth() && py < b.getHeight() && (b.getPixel(px, py) >>> 24) > 30;
+    }
+
+    private Item hit(float vx, float vy) {
+        toImage(vx, vy);
+        float x = pt[0], y = pt[1];
         for (int i = items.size() - 1; i >= 0; i--) {
             Item it = items.get(i);
-            inv.reset();
-            inv.postTranslate(-it.x, -it.y);
-            inv.postRotate(-it.rot);
-            inv.postScale(1 / it.scale, 1 / it.scale);
-            pt[0] = x;
-            pt[1] = y;
-            inv.mapPoints(pt);
-            float hw = it.bmp.getWidth() / 2f, hh = it.bmp.getHeight() / 2f;
-            if (pt[0] > -hw && pt[0] < hw && pt[1] > -hh && pt[1] < hh) {
-                int px = (int) (pt[0] + hw), py = (int) (pt[1] + hh);
-                if (px >= 0 && py >= 0 && px < it.bmp.getWidth() && py < it.bmp.getHeight()
-                        && (it.bmp.getPixel(px, py) >>> 24) > 30) {
-                    return it;
-                }
-            }
+            if (it.kind.front && hitItem(it, x, y)) return it;
+        }
+        int gx = (int) x, gy = (int) y;
+        if (gx >= 0 && gy >= 0 && gx < imgW && gy < imgH && (girl.getPixel(gx, gy) >>> 24) > 128) return null;
+        for (int i = items.size() - 1; i >= 0; i--) {
+            Item it = items.get(i);
+            if (!it.kind.front && hitItem(it, x, y)) return it;
         }
         return null;
     }
@@ -217,11 +289,11 @@ public class CollageView extends View {
             case MotionEvent.ACTION_MOVE:
                 if (active == null) return true;
                 if (e.getPointerCount() >= 2 && secondId != -1 && startDist > 0) {
-                    active.scale = Math.max(0.05f, Math.min(4f, startScale * dist(e) / startDist));
+                    active.scale = Math.max(0.15f, Math.min(5f, startScale * dist(e) / startDist));
                     active.rot = startRot + angle(e) - startAngle;
                 } else {
-                    active.x += e.getX() - lastX;
-                    active.y += e.getY() - lastY;
+                    active.x += (e.getX() - lastX) / viewScale;
+                    active.y += (e.getY() - lastY) / viewScale;
                     lastX = e.getX();
                     lastY = e.getY();
                     float dx = e.getX() - trashX(), dy = e.getY() - trashY();
