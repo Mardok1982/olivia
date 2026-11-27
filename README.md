@@ -9,7 +9,7 @@ Gioco per Android dedicato a Olivia Rodrigo, in stile collage illustrato: colori
 
 ## Scaricare l'APK
 Ogni push su `main` compila l'app e la pubblica qui:
-https://github.com/Mardok1982/olivia-game/releases/download/ultima/OliviaFanGame.apk
+https://github.com/Mardok1982/olivia/releases/download/ultima/OliviaFanGame.apk
 
 ## Grafica e suoni
 L'illustrazione (`art/src/illustrazione.png`) è stata fornita dal proprietario del repository. `art/prep.py` la divide in pezzi da colorare e prepara i livelli del collage (cielo, ragazza ritagliata, luna, nuvole, occhiali e braccialetto). Gli altri script in `art/` generano adesivi (`stickers.py`), sfondi e icona (`backgrounds.py`) e il jingle originale di 10 secondi (`jingle.py`). Nessun brano o testo di Olivia Rodrigo è incluso: il video di vittoria mostra solo il titolo della canzone e rimanda a Spotify.
