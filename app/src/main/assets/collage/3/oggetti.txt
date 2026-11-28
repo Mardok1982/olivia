@@ -1,0 +1,8 @@
+# nome|x|y|davanti(1)/dietro(0)|0
+arcobaleno|926|142|0|0
+cuore|504|1220|1|0
+fiore|824|1297|1|0
+stella|744|1256|1|0
+stellina|191|124|0|0
+nuvola1|941|216|0|0
+nuvola2|111|230|0|0

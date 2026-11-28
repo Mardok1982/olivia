@@ -1,0 +1,8 @@
+# nome|x|y|davanti(1)/dietro(0)|0
+luna|556|330|0|0
+farfalla|696|259|1|0
+milkshake|292|1123|1|0
+cassetta|582|1298|1|0
+auricolari|886|1327|1|0
+stellina|202|97|0|0
+nuvola1|933|142|0|0

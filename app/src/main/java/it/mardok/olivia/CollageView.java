@@ -68,7 +68,7 @@ public class CollageView extends View {
         imgW = sky.getWidth();
         imgH = sky.getHeight();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(
-                c.getAssets().open("collage/oggetti.txt"), "UTF-8"))) {
+                c.getAssets().open("collage/" + image + "/oggetti.txt"), "UTF-8"))) {
             String ln;
             while ((ln = br.readLine()) != null) {
                 if (ln.startsWith("#") || ln.trim().isEmpty()) continue;
@@ -79,7 +79,7 @@ public class CollageView extends View {
                 k.startY = Float.parseFloat(p[2]);
                 k.front = p[3].equals("1");
                 k.startPlaced = p[4].equals("1");
-                k.bmp = asset(c, "collage/oggetti/" + k.name + ".webp");
+                k.bmp = asset(c, "collage/" + image + "/" + k.name + ".webp");
                 kinds.put(k.name, k);
             }
         } catch (IOException e) {

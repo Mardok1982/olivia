@@ -1,0 +1,7 @@
+# nome|x|y|davanti(1)/dietro(0)|0
+luna|351|297|0|0
+cuore|957|180|0|0
+stellina|1031|351|0|0
+nuvola1|344|214|0|0
+nuvola2|182|412|0|0
+nuvola3|1016|470|0|0

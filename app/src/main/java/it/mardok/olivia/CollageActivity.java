@@ -29,21 +29,21 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 /**
- * Collage: si sceglie l'illustrazione, poi luna, nuvole, cuore, occhiali e corona di fiori
- * si trascinano dal vassoio sulla scena.
+ * Collage: si sceglie l'illustrazione; gli oggetti del vassoio sono quelli tolti da quella scena
+ * (luna, nuvole, arcobaleno, sticker, lampada, milkshake...) e si rimettono dove si vuole.
  * Ogni oggetto si usa una volta (sparisce dal vassoio, ci torna se lo butti nel cestino).
  * Finiti gli oggetti compaiono il campo per il nome e il pulsante per scaricare l'immagine.
  */
 public class CollageActivity extends Activity {
 
-    private static final String[] ORDER = {"luna", "nuvola1", "nuvola2", "nuvola3", "cuore", "occhiali", "corona"};
 
     private FrameLayout root;
     private CollageView board;
     private LinearLayout tray, finish;
     private TextView hint;
     private EditText nameField;
-    private final ImageView[] thumbs = new ImageView[ORDER.length];
+    private String[] order = new String[0];
+    private ImageView[] thumbs = new ImageView[0];
     private final int[] boardPos = new int[2], rootPos = new int[2];
     private ImageView ghost;
 
@@ -121,8 +121,10 @@ public class CollageActivity extends Activity {
         tray = new LinearLayout(this);
         tray.setGravity(Gravity.CENTER_VERTICAL);
         tray.setPadding(UI.dp(this, 8), UI.dp(this, 6), UI.dp(this, 13), UI.dp(this, 11));
-        for (int i = 0; i < ORDER.length; i++) {
-            CollageView.Kind kind = board.kinds.get(ORDER[i]);
+        order = board.kinds.keySet().toArray(new String[0]);
+        thumbs = new ImageView[order.length];
+        for (int i = 0; i < order.length; i++) {
+            CollageView.Kind kind = board.kinds.get(order[i]);
             ImageView iv = new ImageView(this);
             if (kind != null) {
                 iv.setImageBitmap(kind.bmp);
@@ -189,8 +191,8 @@ public class CollageActivity extends Activity {
     /** Nasconde dal vassoio gli oggetti già sulla scena; finiti gli oggetti mostra nome e download. */
     private void refreshTray() {
         int left = 0;
-        for (int i = 0; i < ORDER.length; i++) {
-            boolean placed = board.isPlaced(ORDER[i]);
+        for (int i = 0; i < order.length; i++) {
+            boolean placed = board.isPlaced(order[i]);
             thumbs[i].setVisibility(placed ? View.INVISIBLE : View.VISIBLE);
             if (!placed) left++;
         }

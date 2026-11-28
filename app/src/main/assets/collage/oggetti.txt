@@ -1,8 +1,0 @@
-# nome|x|y|davanti(1)/dietro(0)|già posato
-luna|0|0|0|0
-nuvola1|0|0|0|0
-nuvola2|0|0|0|0
-nuvola3|0|0|0|0
-cuore|0|0|0|0
-occhiali|0|0|1|0
-corona|0|0|1|0

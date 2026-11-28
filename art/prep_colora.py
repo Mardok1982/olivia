@@ -13,12 +13,12 @@ from PIL import Image
 from scipy import ndimage as ndi
 from scipy.cluster.vq import kmeans2
 
-from scena import load
+from scena import load, frame_box
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, '..', 'app', 'src', 'main', 'assets', 'colora')
-IMAGES = {2: 'tramonto', 3: 'chitarra', 4: 'cuffie', 5: 'milkshake'}
-MAX_BUCKETS = 8
+IMAGES = {1: 'illustrazione', 2: 'tramonto', 3: 'chitarra', 4: 'cuffie', 5: 'milkshake'}
+MAX_BUCKETS = 9
 
 NAMES = [('Lilla', (170, 150, 205)), ('Viola', (130, 95, 160)), ('Malva', (160, 120, 155)),
          ('Rosa', (238, 140, 165)), ('Fucsia', (220, 90, 150)), ('Rosso', (175, 65, 65)),
@@ -42,95 +42,105 @@ def process(n, name):
     H, W = lum.shape
     rng = np.random.default_rng(n)
     protect = lum < 45
-    # --- palette
-    px = sm.reshape(-1, 3)
-    sample = px[rng.choice(len(px), 60000, replace=False)]
-    cent, _ = kmeans2(sample, 14, minit='++', seed=n)
-    d = ((sm[..., None, :] - cent[None, None]) ** 2).sum(-1)
-    lab = d.argmin(-1)
-    clum = cent @ np.array([0.299, 0.587, 0.114])
-    ink_c = [i for i in range(len(cent)) if clum[i] < 48]
-    ink = np.isin(lab, ink_c) | protect
-    # cluster colorati, uniti finché sono al massimo MAX_BUCKETS
-    groups = {i: [i] for i in range(len(cent)) if i not in ink_c}
-    counts = {i: int((lab == i).sum()) for i in groups}
-    for i in list(groups):
-        if counts[i] < H * W * 0.004:            # colori quasi assenti: si uniscono al più vicino
-            pass
-    def gcol(g):
-        w = np.array([counts[i] for i in groups[g]], float)
-        return (cent[groups[g]] * w[:, None]).sum(0) / max(w.sum(), 1)
-    while True:
-        keys = list(groups)
-        small = [k for k in keys if sum(counts[i] for i in groups[k]) < H * W * 0.006]
-        if len(keys) <= MAX_BUCKETS and not small:
-            break
-        best = None
-        cand = small if small else keys
-        for k1 in cand:
-            for k2 in keys:
-                if k1 == k2:
-                    continue
-                dd = np.abs(gcol(k1) - gcol(k2)).sum()
-                if best is None or dd < best[0]:
-                    best = (dd, k1, k2)
-        _, k1, k2 = best
-        groups[k2] += groups.pop(k1)
-    gid = {}
-    for b, (k, members) in enumerate(groups.items()):
-        for i in members:
-            gid[i] = b
-    blab = np.full((H, W), -1, int)
-    for i, b in gid.items():
-        blab[lab == i] = b
-    blab[ink] = -1
-    # pulizia: macchioline di un colore dentro un altro
-    for _ in range(2):
-        for b in range(len(groups)):
-            m = blab == b
-            comp, k = ndi.label(m)
-            if k == 0:
-                continue
-            areas = ndi.sum(m, comp, range(1, k + 1))
-            tiny = np.isin(comp, np.nonzero(areas < 300)[0] + 1)
-            blab[tiny] = -2
-    # --- pezzi: colore x metà (sinistra/destra), solo zone abbastanza grandi
-    label = np.zeros((H, W), np.int32)
-    pieces = []
-    white_b = [b for b, k in enumerate(groups) if gcol(k).min() > 232]
-    top, bot, left, right = __import__('scena').frame_box(lum)
+    top, bot, left, right = frame_box(lum)
     inside = np.zeros((H, W), bool)
     inside[top:bot, left:right] = True
-    for b in range(len(groups)):
-        if b in white_b:
-            continue                              # il bianco resta carta bianca
-        m = (blab == b) & inside
-        # i frammenti dello stesso colore (quadretti, pieghe) si uniscono in una zona sola
-        m = ndi.binary_closing(m, iterations=6) & ((blab == b) | (blab < 0)) & inside
+    # --- colori dell'immagine
+    px = sm[inside].reshape(-1, 3)
+    sample = px[rng.choice(len(px), 80000, replace=False)]
+    cent, _ = kmeans2(sample, 16, minit='++', seed=n)
+    lab = ((sm[..., None, :] - cent[None, None]) ** 2).sum(-1).argmin(-1)
+    clum = cent @ np.array([0.299, 0.587, 0.114])
+    ink_c = {i for i in range(len(cent)) if clum[i] < 48}
+    ink = np.isin(lab, list(ink_c)) | protect
+    # macchioline: prendono il colore del vicino più prossimo (veloce, tutto insieme)
+    tiny = np.zeros((H, W), bool)
+    for ci in range(len(cent)):
+        if ci in ink_c:
+            continue
+        m = (lab == ci) & ~ink
         comp, k = ndi.label(m)
         if k == 0:
             continue
         areas = ndi.sum(m, comp, range(1, k + 1))
-        big = np.isin(comp, np.nonzero(areas >= H * W * 0.004)[0] + 1) & (label == 0)
-        xx = np.arange(W)[None, :]
-        for side in (big & (xx < W / 2), big & (xx >= W / 2)):
-            side = side & (label == 0)
-            if side.sum() < H * W * 0.004:
-                continue
+        small_ids = np.nonzero(areas < 250)[0] + 1
+        tiny |= np.isin(comp, small_ids)
+    known = ~tiny & ~ink
+    idx = ndi.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    lab[tiny] = lab[idx[0][tiny], idx[1][tiny]]
+    # --- secchielli: si uniscono solo colori davvero vicini
+    counts = {i: int(((lab == i) & inside & ~ink).sum()) for i in range(len(cent)) if i not in ink_c}
+    groups = {i: [i] for i in counts}
+
+    def gcol(k):
+        w = np.array([counts[i] for i in groups[k]], float) + 1
+        return (cent[groups[k]] * w[:, None]).sum(0) / w.sum()
+
+    def gsize(k):
+        return sum(counts[i] for i in groups[k])
+    while True:
+        keys = list(groups)
+        best = None
+        for k1 in keys:
+            for k2 in keys:
+                if k1 >= k2:
+                    continue
+                dd = np.abs(gcol(k1) - gcol(k2)).sum()
+                small = min(gsize(k1), gsize(k2)) < H * W * 0.004
+                if dd < 55 or small or len(keys) > MAX_BUCKETS:
+                    score = dd - (1000 if small else 0)
+                    if best is None or score < best[0]:
+                        best = (score, k1, k2)
+        if best is None:
+            break
+        _, k1, k2 = best
+        if gsize(k1) < gsize(k2):
+            k1, k2 = k2, k1
+        groups[k1] += groups.pop(k2)
+    order = list(groups)
+    gid = {i: b for b, k in enumerate(order) for i in groups[k]}
+    blab = np.full((H, W), -1, int)
+    for i, b in gid.items():
+        blab[lab == i] = b
+    blab[ink | ~inside] = -1
+    white_b = {b for b, k in enumerate(order) if gcol(k).min() > 232}
+    # --- pezzi: zone collegate dello stesso colore (separate dalle linee), abbastanza grandi
+    label = np.zeros((H, W), np.int32)
+    pieces = []
+    for b in range(len(order)):
+        if b in white_b:
+            continue
+        m = ndi.binary_closing(blab == b, iterations=1) & (blab == b)
+        comp, k = ndi.label(m)
+        if k == 0:
+            continue
+        areas = ndi.sum(m, comp, range(1, k + 1))
+        for j in np.nonzero(areas >= H * W * 0.006)[0]:
             pieces.append(b)
-            label[side] = len(pieces)
+            label[comp == j + 1] = len(pieces)
+    # --- il resto va a un pezzo vicino dello STESSO colore (entro 45 px), altrimenti al più vicino
+    rest = (label == 0) & inside
+    for b in range(len(order)):
+        ids = [i + 1 for i, pb in enumerate(pieces) if pb == b]
+        if not ids:
+            continue
+        own = np.isin(label, ids)
+        dist, idx = ndi.distance_transform_edt(~own, return_indices=True)
+        sel = rest & (blab == b) & (dist <= 45)
+        label[sel] = label[idx[0][sel], idx[1][sel]]
+    rest = (label == 0) & inside
     idx = ndi.distance_transform_edt(label == 0, return_distances=False, return_indices=True)
-    label = label[idx[0], idx[1]]
+    label[rest] = label[idx[0][rest], idx[1][rest]]
+    label[~inside] = 0
     used = set()
     colors, names = [], []
-    for b in range(len(groups)):
+    for b, k in enumerate(order):
         m = blab == b
-        c = np.median(a[m], axis=0) if m.any() else gcol(list(groups)[b])
+        c = np.median(a[m], axis=0) if m.any() else gcol(k)
         nm = color_name(c, used)
         used.add(nm)
         colors.append(tuple(int(v) for v in c))
         names.append(nm)
-    # i secchielli senza pezzi non servono
     usedb = sorted(set(pieces))
     remap = {b: i for i, b in enumerate(usedb)}
     # --- uscite
@@ -152,6 +162,7 @@ def process(n, name):
         for i, b in enumerate(pieces, start=1):
             f.write(f'P|{i}|{remap[b]}\n')
     print(name, 'secchielli:', [names[b] for b in usedb], 'pezzi:', len(pieces))
+    assert len(pieces) < 255
     return label
 
 

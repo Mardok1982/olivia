@@ -1,0 +1,5 @@
+# nome|x|y|davanti(1)/dietro(0)|0
+lampada|118|427|0|0
+polaroid|283|170|0|0
+vinile|712|118|0|0
+stellina|491|106|0|0

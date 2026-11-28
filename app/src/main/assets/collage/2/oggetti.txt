@@ -1,0 +1,7 @@
+# nome|x|y|davanti(1)/dietro(0)|0
+sole|125|554|0|0
+palma|1025|426|0|0
+stellina|147|167|0|0
+nuvola1|914|118|0|0
+nuvola2|982|272|0|0
+nuvola3|92|325|0|0
