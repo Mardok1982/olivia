@@ -99,17 +99,67 @@ cls = {'sky': (lab == C['sky']) & ~in_moon,
        'cream': ((lab == C['cream']) | (lab == C['moon']) | moonish) & ~lips,
        'heart': lab == C['heart']}
 
+# pezzi grandi e pochi: le componenti di ogni colore vengono raggruppate per zona
+skin_d = ndi.binary_dilation(lab == C['skin'], iterations=8)
+CX = W * 0.5
+
+
+def group(name, m, cx, cy, area):
+    """Chiave del pezzo a cui appartiene una componente (None = si attacca al pezzo vicino)."""
+    if name in ('sky', 'hair', 'pants'):
+        return f'{name}-{"L" if cx < CX else "R"}'
+    if name in ('lips', 'heart'):
+        return name
+    if name == 'skin':
+        if cy < H * 0.42 and W * 0.36 < cx < W * 0.64:
+            return 'skin-viso'
+        return 'skin-L' if cx < CX else 'skin-R'
+    if name == 'cream':
+        if in_moon[int(cy), int(cx)]:
+            return 'luna'
+        if (m & skin_d).any():
+            return 'top'
+        if area < 3000:
+            return None                      # stelline e dettagli: vanno col cielo intorno
+        return f'nuvola-{int(cx / W * 3)}{int(cy / H * 4)}'
+    return name
+
+
 label = np.zeros((H, W), np.int32)
 pieces = []
+keys = {}
 for b, (name, _) in enumerate(TARGETS):
     m = cls[name] & ~protect
     comp, n = ndi.label(m)
     areas = ndi.sum(m, comp, range(1, n + 1))
+    cms = ndi.center_of_mass(m, comp, range(1, n + 1))
+    objs = ndi.find_objects(comp)
     for k in np.argsort(-areas):
         if areas[k] < (60 if name == 'lips' else 300):
             break
-        pieces.append(b)
-        label[comp == k + 1] = len(pieces)
+        sl = objs[k]
+        cm = comp[sl] == k + 1
+        full_m = np.zeros((H, W), bool)
+        full_m[sl] = cm
+        if name == 'hair':
+            # capelli: solo due pezzi, divisi a metà sulla riga in mezzo (non per ciocche)
+            for side, part in (('L', full_m & (xx < 575)), ('R', full_m & (xx >= 575))):
+                if not part.any():
+                    continue
+                key = 'hair-' + side
+                if key not in keys:
+                    pieces.append(b)
+                    keys[key] = len(pieces)
+                label[part] = keys[key]
+            continue
+        key = group(name, full_m, cms[k][1], cms[k][0], areas[k])
+        if key is None:
+            continue
+        if key not in keys:
+            pieces.append(b)
+            keys[key] = len(pieces)
+        label[full_m] = keys[key]
+print('gruppi:', list(keys))
 # tutto il resto (pezzetti minuscoli, linee, bordo bianco) va al pezzo più vicino:
 # così colorando tutti i pezzi si ricompone esattamente il disegno originale
 idx = ndi.distance_transform_edt(label == 0, return_distances=False, return_indices=True)

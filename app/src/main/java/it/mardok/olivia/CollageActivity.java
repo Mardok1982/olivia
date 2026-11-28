@@ -7,30 +7,50 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.MediaStore;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 
-/** Collage: luna e nuvole da spostare, occhiali e braccialetto da aggiungere. */
+/**
+ * Collage: luna, nuvole, occhiali e braccialetto si trascinano dal vassoio sulla scena.
+ * Ogni oggetto si usa una volta (sparisce dal vassoio, ci torna se lo butti nel cestino).
+ * Finiti gli oggetti compaiono il campo per il nome e il pulsante per scaricare l'immagine.
+ */
 public class CollageActivity extends Activity {
 
+    private static final String[] ORDER = {"luna", "nuvola1", "nuvola2", "nuvola3", "occhiali", "braccialetto"};
+
+    private FrameLayout root;
     private CollageView board;
-    private HorizontalScrollView tray;
-    private final int[] boardPos = new int[2];
+    private LinearLayout tray, finish;
+    private TextView hint;
+    private EditText nameField;
+    private final ImageView[] thumbs = new ImageView[ORDER.length];
+    private final int[] boardPos = new int[2], rootPos = new int[2];
+    private ImageView ghost;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         UI.init(this);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.addView(UI.background(this, R.drawable.bg_crema));
 
         LinearLayout col = new LinearLayout(this);
@@ -49,14 +69,12 @@ public class CollageActivity extends Activity {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
         tl.leftMargin = UI.dp(this, 12);
         top.addView(title, tl);
-        UI.PaperButton clear = UI.button(this, "Ricomincia", UI.PAPER, 14);
-        clear.setOnClickListener(v -> board.reset());
+        UI.PaperButton clear = UI.button(this, "Ricomincia", UI.PAPER, 15);
+        clear.setOnClickListener(v -> {
+            board.reset();
+            nameField.setText("");
+        });
         top.addView(clear, new LinearLayout.LayoutParams(-2, UI.dp(this, 52)));
-        UI.PaperButton save = UI.button(this, "Salva", UI.PINK, 14);
-        save.setOnClickListener(v -> save());
-        LinearLayout.LayoutParams svl = new LinearLayout.LayoutParams(-2, UI.dp(this, 52));
-        svl.leftMargin = UI.dp(this, 8);
-        top.addView(save, svl);
         col.addView(top);
 
         board = new CollageView(this);
@@ -64,50 +82,105 @@ public class CollageActivity extends Activity {
         bl.topMargin = UI.dp(this, 6);
         col.addView(board, bl);
 
-        TextView hint = UI.text(this, "Trascina in su luna, nuvole, occhiali e braccialetto · due dita per ruotare e ingrandire · nel cestino per togliere",
-                UI.sans, 11.5f, UI.INK);
+        hint = UI.text(this, "", UI.sans, 12.5f, UI.INK);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
         hl.topMargin = UI.dp(this, 6);
         hl.bottomMargin = UI.dp(this, 6);
         col.addView(hint, hl);
 
-        tray = new HorizontalScrollView(this);
-        tray.setHorizontalScrollBarEnabled(false);
-        LinearLayout strip = new LinearLayout(this);
-        strip.setGravity(Gravity.CENTER_VERTICAL);
-        strip.setPadding(UI.dp(this, 6), UI.dp(this, 4), UI.dp(this, 6), UI.dp(this, 4));
-        String[] order = {"luna", "nuvola1", "nuvola2", "nuvola3", "occhiali", "braccialetto"};
-        for (int i = 0; i < order.length; i++) {
-            CollageView.Kind kind = board.kinds.get(order[i]);
-            if (kind == null) continue;
-            ImageView iv = new ImageView(this);
-            iv.setImageBitmap(kind.bmp);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setPadding(UI.dp(this, 4), UI.dp(this, 4), UI.dp(this, 4), UI.dp(this, 4));
-            iv.setRotation(i % 2 == 0 ? -6 : 6);
-            attachDrag(iv, kind);
-            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(UI.dp(this, 78), UI.dp(this, 78));
-            il.rightMargin = UI.dp(this, 4);
-            strip.addView(iv, il);
-        }
-        tray.addView(strip);
+        // vassoio: una fila fissa (niente scorrimento, così il trascinamento non viene interrotto)
+        FrameLayout bottom = new FrameLayout(this);
         UI.PaperButton trayBg = UI.button(this, "", UI.SKY, 10);
         trayBg.setClickable(false);
-        FrameLayout trayFrame = new FrameLayout(this);
-        trayFrame.addView(trayBg, new FrameLayout.LayoutParams(-1, -1));
-        FrameLayout.LayoutParams tfl = new FrameLayout.LayoutParams(-1, -1);
-        tfl.setMargins(UI.dp(this, 4), UI.dp(this, 4), UI.dp(this, 9), UI.dp(this, 9));
-        trayFrame.addView(tray, tfl);
-        col.addView(trayFrame, new LinearLayout.LayoutParams(-1, UI.dp(this, 104)));
+        bottom.addView(trayBg, new FrameLayout.LayoutParams(-1, -1));
+        tray = new LinearLayout(this);
+        tray.setGravity(Gravity.CENTER_VERTICAL);
+        tray.setPadding(UI.dp(this, 8), UI.dp(this, 6), UI.dp(this, 13), UI.dp(this, 11));
+        for (int i = 0; i < ORDER.length; i++) {
+            CollageView.Kind kind = board.kinds.get(ORDER[i]);
+            ImageView iv = new ImageView(this);
+            if (kind != null) {
+                iv.setImageBitmap(kind.bmp);
+                attachDrag(iv, kind);
+            }
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            int ip = UI.dp(this, 3);
+            iv.setPadding(ip, ip, ip, ip);
+            tray.addView(iv, new LinearLayout.LayoutParams(0, -1, 1));
+            thumbs[i] = iv;
+        }
+        bottom.addView(tray, new FrameLayout.LayoutParams(-1, -1));
 
+        // fine: nome + scarica
+        finish = new LinearLayout(this);
+        finish.setGravity(Gravity.CENTER_VERTICAL);
+        nameField = new EditText(this);
+        nameField.setHint("Scrivi il tuo nome");
+        nameField.setTypeface(UI.sans);
+        nameField.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        nameField.setTextColor(UI.INK);
+        nameField.setHintTextColor(0x881D1A17);
+        nameField.setSingleLine(true);
+        nameField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        nameField.setBackground(null);
+        nameField.setPadding(UI.dp(this, 14), 0, UI.dp(this, 8), 0);
+        nameField.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int c, int d) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int c, int d) {
+                board.setName(s.toString());
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+        FrameLayout nameBox = new FrameLayout(this);
+        UI.PaperButton nameBg = UI.button(this, "", UI.PAPER, 10);
+        nameBg.setClickable(false);
+        nameBox.addView(nameBg, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams nfl = new FrameLayout.LayoutParams(-1, -1);
+        nfl.rightMargin = UI.dp(this, 5);
+        nfl.bottomMargin = UI.dp(this, 5);
+        nameBox.addView(nameField, nfl);
+        LinearLayout.LayoutParams nbl = new LinearLayout.LayoutParams(0, -1, 1);
+        nbl.rightMargin = UI.dp(this, 10);
+        finish.addView(nameBox, nbl);
+        UI.PaperButton download = UI.button(this, "Scarica l'immagine", UI.PINK, 16);
+        download.setOnClickListener(v -> save());
+        finish.addView(download, new LinearLayout.LayoutParams(-2, -1));
+        bottom.addView(finish, new FrameLayout.LayoutParams(-1, -1));
+
+        col.addView(bottom, new LinearLayout.LayoutParams(-1, UI.dp(this, 92)));
+
+        board.setOnChange(this::refreshTray);
         setContentView(root);
+        refreshTray();
     }
 
-    /**
-     * Sul vassoio lo scorrimento orizzontale resta libero; appena il dito si muove verso l'alto
-     * l'adesivo si stacca e segue il dito sul tavolo.
-     */
+    /** Nasconde dal vassoio gli oggetti già sulla scena; finiti gli oggetti mostra nome e download. */
+    private void refreshTray() {
+        int left = 0;
+        for (int i = 0; i < ORDER.length; i++) {
+            boolean placed = board.isPlaced(ORDER[i]);
+            thumbs[i].setVisibility(placed ? View.INVISIBLE : View.VISIBLE);
+            if (!placed) left++;
+        }
+        boolean done = left == 0;
+        tray.setVisibility(done ? View.GONE : View.VISIBLE);
+        finish.setVisibility(done ? View.VISIBLE : View.GONE);
+        if (done) {
+            hint.setText("Scrivi il tuo nome e scarica il collage · puoi ancora spostare gli oggetti");
+        } else {
+            hint.setText("Trascina gli oggetti sulla scena · due dita per ruotare e ingrandire · nel cestino per togliere");
+        }
+    }
+
+    /** L'oggetto si stacca dal vassoio appena il dito si muove e lo segue fino al rilascio. */
     @SuppressLint("ClickableViewAccessibility")
     private void attachDrag(ImageView iv, CollageView.Kind kind) {
         final float[] down = new float[2];
@@ -118,37 +191,38 @@ public class CollageActivity extends Activity {
                     down[0] = e.getRawX();
                     down[1] = e.getRawY();
                     dragging[0] = false;
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
-                case MotionEvent.ACTION_MOVE: {
-                    float dx = e.getRawX() - down[0], dy = e.getRawY() - down[1];
+                case MotionEvent.ACTION_MOVE:
                     if (!dragging[0]) {
-                        if (dy < -UI.dpf(this, 12) && Math.abs(dy) > Math.abs(dx)) {
+                        float dx = e.getRawX() - down[0], dy = e.getRawY() - down[1];
+                        if (dx * dx + dy * dy > UI.dpf(this, 6) * UI.dpf(this, 6)) {
                             dragging[0] = true;
-                            tray.requestDisallowInterceptTouchEvent(true);
-                            board.getLocationOnScreen(boardPos);
-                            board.startExternal(kind, e.getRawX() - boardPos[0], e.getRawY() - boardPos[1]);
-                            v.animate().scaleX(0.8f).scaleY(0.8f).setDuration(120).start();
-                        } else if (Math.abs(dx) > UI.dpf(this, 10)) {
-                            return false;
+                            startGhost(kind, e.getRawX(), e.getRawY());
+                            v.setAlpha(0.3f);
                         }
                     } else {
-                        board.moveExternal(e.getRawX() - boardPos[0], e.getRawY() - boardPos[1]);
+                        moveGhost(e.getRawX(), e.getRawY());
                     }
                     return true;
-                }
                 case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
+                    board.getLocationOnScreen(boardPos);
                     if (dragging[0]) {
                         float x = e.getRawX() - boardPos[0], y = e.getRawY() - boardPos[1];
-                        if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) y = Float.MAX_VALUE;
-                        board.endExternal(x, y);
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
-                    } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                        // un semplice tocco: l'adesivo atterra al centro della figura
-                        board.getLocationOnScreen(boardPos);
-                        board.startExternal(kind, board.getWidth() / 2f, board.getHeight() / 2f);
-                        board.endExternal(board.getWidth() / 2f, board.getHeight() / 2f);
+                        if (x >= 0 && y >= 0 && x <= board.getWidth() && y <= board.getHeight()) {
+                            board.addAt(kind, x, y);
+                        }
+                    } else {
+                        // tocco semplice: l'oggetto va in mezzo alla scena
+                        board.addAt(kind, board.getWidth() / 2f, board.getHeight() / 2f);
                     }
+                    endGhost();
+                    v.setAlpha(1f);
+                    dragging[0] = false;
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    endGhost();
+                    v.setAlpha(1f);
                     dragging[0] = false;
                     return true;
             }
@@ -156,31 +230,62 @@ public class CollageActivity extends Activity {
         });
     }
 
-    private void save() {
-        if (Build.VERSION.SDK_INT < 29) {
-            Toast.makeText(this, "Il salvataggio in galleria richiede Android 10 o successivo", Toast.LENGTH_LONG).show();
-            return;
-        }
-        Bitmap bmp = board.snapshot();
-        ContentValues cv = new ContentValues();
-        cv.put(MediaStore.Images.Media.DISPLAY_NAME, "collage_" + System.currentTimeMillis() + ".png");
-        cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-        cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/OliviaFanGame");
-        try {
-            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-            if (uri == null) throw new IllegalStateException();
-            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
-            }
-            Toast.makeText(this, "Collage salvato nella galleria", Toast.LENGTH_SHORT).show();
-        } catch (Exception ex) {
-            Toast.makeText(this, "Non sono riuscito a salvare il collage", Toast.LENGTH_SHORT).show();
+    private void startGhost(CollageView.Kind kind, float rawX, float rawY) {
+        endGhost();
+        ghost = new ImageView(this);
+        ghost.setImageBitmap(kind.bmp);
+        ghost.setScaleType(ImageView.ScaleType.FIT_XY);
+        float s = board.displayScale();
+        int w = Math.max(UI.dp(this, 40), Math.round(kind.bmp.getWidth() * s));
+        int h = Math.max(UI.dp(this, 40) * kind.bmp.getHeight() / Math.max(1, kind.bmp.getWidth()),
+                Math.round(kind.bmp.getHeight() * s));
+        root.addView(ghost, new FrameLayout.LayoutParams(w, h));
+        ghost.setAlpha(0.85f);
+        moveGhost(rawX, rawY);
+    }
+
+    private void moveGhost(float rawX, float rawY) {
+        if (ghost == null) return;
+        root.getLocationOnScreen(rootPos);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) ghost.getLayoutParams();
+        ghost.setX(rawX - rootPos[0] - lp.width / 2f);
+        ghost.setY(rawY - rootPos[1] - lp.height / 2f);
+    }
+
+    private void endGhost() {
+        if (ghost != null) {
+            root.removeView(ghost);
+            ghost = null;
         }
     }
 
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) board.getLocationOnScreen(boardPos);
+    private void save() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(nameField.getWindowToken(), 0);
+        Bitmap bmp = board.snapshot();
+        String file = "collage_olivia_" + System.currentTimeMillis() + ".png";
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Images.Media.DISPLAY_NAME, file);
+                cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/OliviaFanGame");
+                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) throw new IllegalStateException();
+                try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+                }
+                Toast.makeText(this, "Immagine salvata in Galleria › OliviaFanGame", Toast.LENGTH_LONG).show();
+            } else {
+                File dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                File out = new File(dir, file);
+                try (OutputStream os = new FileOutputStream(out)) {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+                }
+                Toast.makeText(this, "Immagine salvata in " + out.getAbsolutePath(), Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "Non sono riuscito a salvare l'immagine", Toast.LENGTH_SHORT).show();
+        }
     }
 }

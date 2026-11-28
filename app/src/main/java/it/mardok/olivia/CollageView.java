@@ -22,7 +22,8 @@ import java.util.Map;
 /**
  * Collage sull'illustrazione (assets/collage, preparata da art/prep.py).
  * Luna e nuvole stanno DIETRO la ragazza, occhiali e braccialetto DAVANTI.
- * Un dito sposta, due dita ruotano e ingrandiscono, trascinando nel cestino si toglie.
+ * Un dito sposta, due dita ruotano e ingrandiscono, trascinando nel cestino si toglie (e torna nel vassoio).
+ * In alto si può scrivere un nome con un font tipo firma.
  */
 public class CollageView extends View {
 
@@ -55,7 +56,7 @@ public class CollageView extends View {
     private float viewScale = 1f;
 
     private Item active;
-    private boolean external, overTrash, hideUi;
+    private boolean overTrash;
     private float lastX, lastY;
     private float startDist, startAngle, startScale, startRot;
     private int secondId = -1;
@@ -113,6 +114,7 @@ public class CollageView extends View {
             items.add(it);
         }
         invalidate();
+        changed();
     }
 
     @Override
@@ -146,34 +148,70 @@ public class CollageView extends View {
         return getHeight() - UI.dpf(getContext(), 46);
     }
 
-    // ------------------------------------------------------------------ oggetti trascinati dal vassoio (coordinate della view)
+    // ------------------------------------------------------------------ oggetti posati dal vassoio
 
-    public void startExternal(Kind k, float vx, float vy) {
+    private Runnable onChange;
+    private String name = "";
+    private android.graphics.Typeface signFont;
+    private final Paint nameP = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint nameShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public void setOnChange(Runnable r) {
+        onChange = r;
+    }
+
+    private void changed() {
+        if (onChange != null) onChange.run();
+    }
+
+    /** Scala da coordinate dell'immagine a pixel dello schermo. */
+    public float displayScale() {
+        return viewScale;
+    }
+
+    public boolean isPlaced(String kindName) {
+        for (Item it : items) if (it.kind.name.equals(kindName)) return true;
+        return false;
+    }
+
+    /** Posa un oggetto nel punto (vx, vy) della view. */
+    public void addAt(Kind k, float vx, float vy) {
         Item it = new Item();
         it.kind = k;
         toImage(vx, vy);
-        it.x = pt[0];
-        it.y = pt[1];
+        it.x = Math.max(0, Math.min(imgW, pt[0]));
+        it.y = Math.max(0, Math.min(imgH, pt[1]));
         items.add(it);
-        active = it;
-        external = true;
+        invalidate();
+        changed();
+    }
+
+    public void setName(String n) {
+        name = n == null ? "" : n.trim();
         invalidate();
     }
 
-    public void moveExternal(float vx, float vy) {
-        if (!external || active == null) return;
-        toImage(vx, vy);
-        active.x = pt[0];
-        active.y = pt[1];
-        invalidate();
-    }
-
-    public void endExternal(float vx, float vy) {
-        if (!external || active == null) return;
-        if (vx < 0 || vy < 0 || vx > getWidth() || vy > getHeight()) items.remove(active);
-        active = null;
-        external = false;
-        invalidate();
+    /** Il nome in alto, con il font tipo firma (assets/fonts/firma.ttf). */
+    private void drawName(Canvas c) {
+        if (name.isEmpty()) return;
+        if (signFont == null) {
+            signFont = android.graphics.Typeface.createFromAsset(getContext().getAssets(), "fonts/firma.ttf");
+            nameP.setTypeface(signFont);
+            nameP.setColor(UI.INK);
+            nameP.setTextAlign(Paint.Align.CENTER);
+            nameShadow.setTypeface(signFont);
+            nameShadow.setColor(UI.PAPER);
+            nameShadow.setTextAlign(Paint.Align.CENTER);
+        }
+        float size = imgH * 0.1f;
+        nameP.setTextSize(size);
+        float tw = nameP.measureText(name);
+        if (tw > imgW * 0.8f) size *= imgW * 0.8f / tw;
+        nameP.setTextSize(size);
+        nameShadow.setTextSize(size);
+        float y = imgH * 0.115f;
+        c.drawText(name, imgW / 2f + size * 0.03f, y + size * 0.04f, nameShadow);
+        c.drawText(name, imgW / 2f, y, nameP);
     }
 
     // ------------------------------------------------------------------ disegno
@@ -185,7 +223,7 @@ public class CollageView extends View {
         c.drawRect(figRect.left + off, figRect.top + off, figRect.right + off, figRect.bottom + off, fill);
         drawScene(c);
         c.drawRect(figRect, frame);
-        if (!hideUi && active != null && !external) {
+        if (active != null) {
             float rr = trashR() * (overTrash ? 1.2f : 1f);
             fill.setColor(overTrash ? UI.RED : UI.PAPER);
             c.drawCircle(trashX(), trashY(), rr, fill);
@@ -206,6 +244,7 @@ public class CollageView extends View {
         for (Item it : items) if (!it.kind.front) drawItem(c, it);
         c.drawBitmap(girl, 0, 0, bmpP);
         for (Item it : items) if (it.kind.front) drawItem(c, it);
+        drawName(c);
         c.restore();
     }
 
@@ -227,6 +266,7 @@ public class CollageView extends View {
         for (Item it : items) if (!it.kind.front) drawItem(c, it);
         c.drawBitmap(girl, 0, 0, bmpP);
         for (Item it : items) if (it.kind.front) drawItem(c, it);
+        drawName(c);
         return b;
     }
 
@@ -264,7 +304,6 @@ public class CollageView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (external) return true;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 active = hit(e.getX(), e.getY());
@@ -309,8 +348,10 @@ public class CollageView extends View {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                if (active != null && overTrash) items.remove(active);
+                boolean removed = active != null && overTrash;
+                if (removed) items.remove(active);
                 active = null;
+                if (removed) changed();
                 overTrash = false;
                 secondId = -1;
                 invalidate();

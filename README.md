@@ -4,8 +4,8 @@ Gioco per Android dedicato a Olivia Rodrigo, in stile collage illustrato: colori
 
 ## I tre giochi
 - **Quiz a tempo**: ogni sessione ha 4 domande con 4 risposte (una sola giusta) e 15 secondi per rispondere. Con almeno 3 risposte esatte si vince e parte un **mini video di 10 secondi**: adesivi collage che entrano a tempo di musica, vinile che gira e il titolo di una sua canzone, con un pulsante per ascoltarla su Spotify. La banca domande ha 44 domande (11 sessioni), poi si rimescolano.
-- **Colora le parti**: il disegno parte tutto in bianco e nero (58 pezzi). Trascina uno dei 7 secchielli (lilla, marrone, malva, rosso, pesca, crema, rosa) sul pezzo: se il colore è giusto il pezzo si riempie con i colori originali del disegno, altrimenti l'immagine trema. Colorando tutti i pezzi torna l'illustrazione completa.
-- **Collage**: la scena parte con il cielo vuoto e la ragazza; dal vassoio si trascinano luna e nuvole (vanno dietro la ragazza), occhiali a cuore e braccialetto (vanno davanti). Due dita per ruotare e ingrandire, trascina nel cestino per togliere, "Salva" per metterlo in galleria (Android 10+).
+- **Colora le parti**: il disegno parte tutto in bianco e nero, diviso in 15 pezzi grandi (cielo, capelli e pantaloni in due parti, pelle in tre, labbra, luna, top, nuvole, cuore). Trascina uno dei 7 secchielli sul pezzo: se il colore è giusto il pezzo si riempie con i colori originali, altrimenti l'immagine trema.
+- **Collage**: la scena parte con il cielo vuoto e la ragazza; dal vassoio si trascinano luna, nuvole (dietro la ragazza), occhiali e braccialetto (davanti). Ogni oggetto si usa una volta; finiti gli oggetti si scrive il proprio nome (in alto, font Yellowtail) e si scarica l'immagine in galleria.
 
 ## Scaricare l'APK
 Ogni push su `main` compila l'app e la pubblica qui:
@@ -17,6 +17,6 @@ L'illustrazione (`art/src/illustrazione.png`) è stata fornita dal proprietario 
 ## Canzoni del video di vittoria
 Metti i file audio (10 secondi) in `app/src/main/assets/canzoni/`, con i nomi indicati in `LEGGIMI.txt` di quella cartella (es. `drivers_license.mid`). Estensioni accettate: .mid .midi .mp3 .ogg .m4a .wav. Senza file il video usa il jingle del gioco.
 
-Font: Anton (titoli) e Oswald (testi), SIL Open Font License: vedi `app/src/main/assets/fonts/OFL-*.txt`.
+Font: Anton (titoli) e Oswald (testi), SIL Open Font License; Yellowtail (nome nel collage, `fonts/firma.ttf`), Apache License 2.0. Licenze in `app/src/main/assets/fonts/`.
 
 Gioco fatto da un fan, non ufficiale e non affiliato all'artista o alla sua etichetta.
