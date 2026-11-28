@@ -2,6 +2,8 @@ package it.mardok.olivia;
 
 import android.content.Context;
 import android.content.res.AssetManager;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -40,7 +42,25 @@ public final class UI {
     /** Anton: titoli e testi grandi (font "bastoni"). */
     public static Typeface display, sans, sansBold;
 
+    private static SoundPool sounds;
+    private static int clickId;
+    private static boolean clickReady;
+
+    /** Suono breve dei pulsanti (res/raw/click.ogg). */
+    public static void click() {
+        if (sounds != null && clickReady) sounds.play(clickId, 0.6f, 0.6f, 1, 0, 1f);
+    }
+
     public static void init(Context c) {
+        if (sounds == null) {
+            AudioAttributes aa = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            sounds = new SoundPool.Builder().setMaxStreams(3).setAudioAttributes(aa).build();
+            sounds.setOnLoadCompleteListener((sp, id, status) -> { if (id == clickId && status == 0) clickReady = true; });
+            clickId = sounds.load(c.getApplicationContext(), R.raw.click, 1);
+        }
         if (display != null) return;
         AssetManager am = c.getAssets();
         display = Typeface.createFromAsset(am, "fonts/Anton-Regular.ttf");
@@ -129,6 +149,12 @@ public final class UI {
         public void setFill(int color) {
             fillP.setColor(color);
             invalidate();
+        }
+
+        @Override
+        public boolean performClick() {
+            if (hasOnClickListeners()) click();
+            return super.performClick();
         }
 
         @Override

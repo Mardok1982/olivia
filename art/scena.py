@@ -163,7 +163,12 @@ def sky_texture(a, sky, H, W):
     r = int(min(dist[cy, cx] * 0.7, 160))
     r = max(r, 12)
     blur = np.dstack([ndi.gaussian_filter(a[..., c], 3) for c in range(3)])
-    hp = (a - blur)[cy - r:cy + r, cx - r:cx + r]
+    H_, W_ = sky.shape
+    r = min(r, cy, cx, H_ - cy, W_ - cx)
+    r = max(r, 4)
+    hp = (a - blur)[max(0, cy - r):cy + r, max(0, cx - r):cx + r]
+    if hp.shape[0] < 4 or hp.shape[1] < 4:
+        return np.zeros_like(a)
     tile = np.concatenate([hp, hp[:, ::-1]], axis=1)
     tile = np.concatenate([tile, tile[::-1]], axis=0)
     reps = (H // tile.shape[0] + 1, W // tile.shape[1] + 1, 1)

@@ -40,17 +40,19 @@ OBJECTS = {
         ('fiore', 'flood', (765, 1230, 885, 1350), (825, 1290), 1, {}),
         ('stella', 'flood', (695, 1200, 800, 1295), (742, 1250), 1, {}),
         ('stellina', 'flood', (155, 60, 240, 180), None, 0, {})],
-    4: [('lampada', 'flood', (20, 150, 215, 632), (100, 320), 0, {}),
+    # la lampada resta nella scena: sta davanti ai capelli e togliendola resterebbero tagliati
+    4: [('stella', 'flood', (730, 255, 815, 345), None, 0, {}),
         ('polaroid', 'colorhull', (150, 30, 415, 310), None, 0, {}),
         ('vinile', 'vinile', (545, 0, 830, 250), (690, 120), 0, {'disc': (712, 118, 150)}),
         ('stellina', 'flood', (440, 55, 540, 150), None, 0, {})],
     5: [('luna', 'alone', None, None, 0, {}),
         ('farfalla', 'lilla', (605, 180, 770, 330), None, 1, {'patch': (60, 130)}),
-        ('milkshake', 'flood', (165, 750, 425, 1390), (275, 1150), 1, {}),
         ('cassetta', 'flood', (400, 1185, 760, 1395), (580, 1290), 1, {}),
         ('auricolari', 'flood', (750, 1230, 1070, 1400), (830, 1300), 1, {}),
         ('stellina', 'flood', (150, 30, 240, 150), None, 0, {})],
 }
+# piano del tavolo (righe y0..y1, colonne x0..x1): sotto gli oggetti tolti si ricopia la grana del tavolo stesso
+TABLE = {5: (1247, 1400, 15, 1096)}
 IMAGES = {1: 'illustrazione', 2: 'tramonto', 3: 'chitarra', 4: 'cuffie', 5: 'milkshake'}
 
 
@@ -127,23 +129,34 @@ def extract(a, sm, lum, box, seed, opts):
     return full
 
 
-def sticker_from(a, mask, hull=False):
+def sticker_from(a, mask, hull=False, rect=False):
     ys, xs = np.nonzero(mask)
     pad = 6
     y0, y1 = max(0, ys.min() - pad), ys.max() + pad + 1
     x0, x1 = max(0, xs.min() - pad), xs.max() + pad + 1
     m = mask[y0:y1, x0:x1]
     rgb = a[y0:y1, x0:x1].copy()
-    if hull:
-        pts = np.c_[np.nonzero(m)[1], np.nonzero(m)[0]]
-        hv = pts[ConvexHull(pts).vertices]
-        hm = Image.new('L', (m.shape[1], m.shape[0]), 0)
-        ImageDraw.Draw(hm).polygon([tuple(int(v) for v in p) for p in hv], fill=255)
-        hm = np.asarray(hm) > 0
+    if hull or rect:
+        if rect:
+            pad2 = 30
+            mp = np.pad(m, pad2)
+            hm = min_area_rect(mp)[pad2:-pad2, pad2:-pad2]
+        else:
+            pts = np.c_[np.nonzero(m)[1], np.nonzero(m)[0]]
+            hv = pts[ConvexHull(pts).vertices]
+            hm = Image.new('L', (m.shape[1], m.shape[0]), 0)
+            ImageDraw.Draw(hm).polygon([tuple(int(v) for v in p) for p in hv], fill=255)
+            hm = np.asarray(hm) > 0
         missing = hm & ~m
         if missing.any():
-            idx = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True)
-            rgb[missing] = rgb[idx[0][missing], idx[1][missing]]
+            if rect:
+                # angolo nascosto: si completa con il colore della cornice (la parte più chiara)
+                light = m & (rgb.mean(-1) > 200)
+                fillc = np.median(rgb[light], axis=0) if light.any() else np.median(rgb[m], axis=0)
+                rgb[missing] = fillc + rng.normal(0, 4, (missing.sum(), 1))
+            else:
+                idx = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True)
+                rgb[missing] = rgb[idx[0][missing], idx[1][missing]]
             ring = hm & ~ndi.binary_erosion(hm, iterations=4)
             rgb[ring & ndi.binary_dilation(missing, iterations=5)] = INK
         m = hm
@@ -193,6 +206,52 @@ def vinyl_sticker(label_col, r):
     return render(svg, s, s)
 
 
+def fill_surfaces(a, lum, R, tex, ring_w=30, k=4):
+    """Riempie R con il colore piatto della superficie più vicina (tavolo, maglione...) più la sua grana."""
+    from scipy.cluster.vq import kmeans2
+    H, W = lum.shape
+    ring = ndi.binary_dilation(R, iterations=ring_w) & ~R & (lum > 70)
+    pix = a[ring]
+    if len(pix) < 50:
+        return a
+    kk = min(k, max(1, len(pix) // 400))
+    cent, lab = kmeans2(pix[::3].astype(float), kk, minit='++', seed=1)
+    labr = ((pix[:, None, :] - cent[None]) ** 2).sum(-1).argmin(1)
+    lab_img = np.full((H, W), -1, int)
+    lab_img[ring] = labr
+    idx = ndi.distance_transform_edt(lab_img < 0, return_distances=False, return_indices=True)
+    near = lab_img[idx[0], idx[1]]
+    out = a.copy()
+    blur = np.dstack([ndi.gaussian_filter(a[..., c], 3) for c in range(3)])
+    for c in range(kk):
+        sel = R & (near == c)
+        if not sel.any():
+            continue
+        col = np.median(pix[labr == c], axis=0)
+        out[sel] = col + np.clip(tex[sel], -22, 22)
+    return out
+
+
+def min_area_rect(mask):
+    """Rettangolo (anche ruotato) più piccolo che contiene la maschera: per completare la polaroid."""
+    pts = np.c_[np.nonzero(mask)[1], np.nonzero(mask)[0]].astype(float)
+    hull = pts[ConvexHull(pts).vertices]
+    best = None
+    for i in range(len(hull)):
+        e = hull[(i + 1) % len(hull)] - hull[i]
+        ang = np.arctan2(e[1], e[0])
+        rot = np.array([[np.cos(-ang), -np.sin(-ang)], [np.sin(-ang), np.cos(-ang)]])
+        p = hull @ rot.T
+        mn, mx = p.min(0), p.max(0)
+        area = (mx - mn).prod()
+        if best is None or area < best[0]:
+            corners = np.array([[mn[0], mn[1]], [mx[0], mn[1]], [mx[0], mx[1]], [mn[0], mx[1]]]) @ rot
+            best = (area, corners)
+    img = Image.new('L', (mask.shape[1], mask.shape[0]), 0)
+    ImageDraw.Draw(img).polygon([tuple(c) for c in best[1]], fill=255)
+    return np.asarray(img) > 0
+
+
 # ------------------------------------------------------------------ oggetti ridisegnati
 
 def disc_sticker(color, r):
@@ -237,8 +296,8 @@ def fill_lines(img, R, lum):
             row = RR[i]
             js = np.nonzero(np.diff(np.r_[0, row.astype(int), 0]))[0]
             for s, e in zip(js[::2], js[1::2]):
-                if (15 <= s and e + 15 <= len(row) and e - s < 300
-                        and II[i, s - 15:s].all() and II[i, e:e + 15].all()):
+                if (40 <= s and e + 40 <= len(row) and e - s < 300
+                        and II[i, s - 40:s].all() and II[i, e:e + 40].all()):
                     if axis == 1:
                         img[i, s:e] = INK
                     else:
@@ -349,8 +408,11 @@ def scene(n, name):
             cm[y0:y1, x0:x1] = pc[y0:y1, x0:x1]
             cm = largest(ndi.binary_fill_holes(ndi.binary_closing(cm, iterations=4)))
             cm = ndi.binary_dilation(cm, iterations=5) & ((lum < 110) | cm) & ~ndi.binary_opening(lum < 110, iterations=5) | cm
-            st = sticker_from(a, cm, hull=True)
-            remove |= ndi.binary_dilation(cm, iterations=2)
+            hair_m = ndi.binary_dilation(ndi.binary_opening(lum < 110, iterations=5), iterations=2)
+            cm &= ~hair_m
+            # margine: la polaroid sta in un riquadro più largo, così il rettangolo non viene tagliato
+            st = sticker_from(a, cm, rect=True)
+            remove |= ndi.binary_dilation(cm, iterations=2) & ~hair_m
             ys, xs = np.nonzero(cm)
             pos = (xs.mean(), ys.mean())
         elif kind == 'vinile':
@@ -382,10 +444,11 @@ def scene(n, name):
         else:  # flood
             m = extract(a, sm, lum, obox, seed, opts)
             st = sticker_from(a, m, hull=opts.get('hull', False))
+            hair_m = ndi.binary_dilation(ndi.binary_opening(lum < 110, iterations=5), iterations=1)
             if front:
-                remove_front |= ndi.binary_dilation(m, iterations=5)
+                remove_front |= ndi.binary_dilation(m, iterations=8)
             else:
-                remove |= ndi.binary_dilation(m, iterations=3)
+                remove |= ndi.binary_dilation(m, iterations=3) & ~(hair_m & ~m)
             ys, xs = np.nonzero(m)
             pos = (xs.mean(), ys.mean())
         st.save(os.path.join(out, oname + '.webp'), lossless=True)
@@ -429,11 +492,39 @@ def scene(n, name):
         f1 = fill_from(a, sky_src) + sky_texture(a, sky_src, H, W)
         clean[remove] = f1[remove]
     if remove_front.any():
-        src = ~gone & ~(lum < 45) & figure
-        tex_src = src & ndi.binary_dilation(remove_front, iterations=60)
-        f2 = fill_from(a, src, sigmas=(8, 30)) + sky_texture(a, tex_src, H, W)
+        f2 = fill_surfaces(a, lum, remove_front, sky_texture(a, sky & ~gone, H, W))
         clean[remove_front] = f2[remove_front]
         fill_lines(clean, remove_front, lum)
+    if n in TABLE:
+        ty0, ty1, tx0, tx1 = TABLE[n]
+        rng = np.random.default_rng(5)
+        ref = np.median(a[ty0:ty1, tx0:tx0 + 150].reshape(-1, 3), axis=0)
+        okcol = np.abs(a - ref).sum(axis=2) < 60
+        src = okcol & ~ndi.binary_dilation(remove_front, iterations=4)
+        tmask = remove_front.copy()
+        tmask[ty0:ty1, 400:tx1] |= ~okcol[ty0:ty1, 400:tx1]     # avanzi d'ombra degli oggetti tolti
+        off = 0
+        # bordo nero del tavolo: ricopiato dalla parte libera a sinistra
+        for y in range(ty0 - 6, ty0):
+            row = np.nonzero(remove_front[y, tx0:tx1])[0] + tx0
+            clean[y, row] = a[y, tx0 + 10 + row % 150]
+        # manica sopra il bordo, dove c'era l'angolo della cassetta: grana della manica nella stessa riga
+        sref = np.median(a[ty0 - 45:ty0 - 10, 800:900].reshape(-1, 3), axis=0)
+        sok = (np.abs(a - sref).sum(axis=2) < 70) & ~ndi.binary_dilation(remove_front, iterations=4)
+        for y in range(ty0 - 60, ty0 - 6):
+            tgt = np.nonzero(remove_front[y, tx0:tx1])[0] + tx0
+            sx = np.nonzero(sok[y, tx0:tx1])[0] + tx0
+            if len(tgt) and len(sx) >= 20:
+                clean[y, tgt] = a[y, sx[(tgt + 37 * y) % len(sx)]]
+        remove_front = tmask
+        for y in range(ty0, ty1):
+            if (y - ty0) % 6 == 0:
+                off = int(rng.integers(0, 5000))
+            tgt = np.nonzero(remove_front[y, tx0:tx1])[0] + tx0
+            sx = np.nonzero(src[y, tx0:tx1])[0] + tx0
+            if len(tgt) == 0 or len(sx) < 20:
+                continue
+            clean[y, tgt] = a[y, sx[(tgt + off) % len(sx)]]
     for ys_, xs_, dy, dx in patches:
         src_y = np.clip(ys_ + dy, 0, H - 1)
         src_x = np.clip(xs_ + dx, 0, W - 1)
