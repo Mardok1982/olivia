@@ -61,10 +61,10 @@ public class CollageView extends View {
     private float startDist, startAngle, startScale, startRot;
     private int secondId = -1;
 
-    public CollageView(Context c) {
+    public CollageView(Context c, int image) {
         super(c);
-        sky = asset(c, "collage/sfondo.webp");
-        girl = asset(c, "collage/figura.webp");
+        sky = asset(c, "collage/" + image + "/sfondo.webp");
+        girl = asset(c, "collage/" + image + "/figura.webp");
         imgW = sky.getWidth();
         imgH = sky.getHeight();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(
@@ -79,7 +79,7 @@ public class CollageView extends View {
                 k.startY = Float.parseFloat(p[2]);
                 k.front = p[3].equals("1");
                 k.startPlaced = p[4].equals("1");
-                k.bmp = asset(c, "collage/" + k.name + ".webp");
+                k.bmp = asset(c, "collage/oggetti/" + k.name + ".webp");
                 kinds.put(k.name, k);
             }
         } catch (IOException e) {

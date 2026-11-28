@@ -1,0 +1,18 @@
+# 1111 1416
+C|#6EAFCC|Azzurro
+C|#F8DBB2|Crema
+C|#56372A|Marrone
+C|#BD8DAC|Grigio
+C|#848095|Malva
+C|#FBAD75|Pesca
+P|1|0
+P|2|0
+P|3|1
+P|4|1
+P|5|2
+P|6|2
+P|7|3
+P|8|3
+P|9|4
+P|10|5
+P|11|5

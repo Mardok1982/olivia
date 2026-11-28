@@ -77,9 +77,20 @@ public class ColorGameView extends View {
     private long completeAt = -1;
     private final float[][] confetti = new float[40][5];
 
-    public ColorGameView(Context c) {
+    private final String dir;
+    private String message = "Trascina un secchiello sul pezzo da colorare";
+    private final Paint msgP = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public ColorGameView(Context c, int image) {
         super(c);
+        dir = "colora/" + image + "/";
         load(c);
+        msgP.setColor(UI.INK);
+        msgP.setTypeface(UI.sans);
+        msgP.setTextSize(UI.dpf(c, 15));
+        msgP.setTextAlign(Paint.Align.CENTER);
+        chip.setColor(UI.PAPER);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeJoin(Paint.Join.ROUND);
         line.setStrokeCap(Paint.Cap.ROUND);
@@ -119,7 +130,7 @@ public class ColorGameView extends View {
         List<Integer> cols = new ArrayList<>();
         List<String> names = new ArrayList<>();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(
-                c.getAssets().open("colora/pezzi.txt"), "UTF-8"))) {
+                c.getAssets().open(dir + "pezzi.txt"), "UTF-8"))) {
             String ln;
             while ((ln = br.readLine()) != null) {
                 String[] p = ln.trim().split("\\|");
@@ -144,11 +155,11 @@ public class ColorGameView extends View {
         pieceBucket = new int[total + 1];
         for (int[] p : pieces) pieceBucket[p[0]] = p[1];
 
-        full = asset(c, "colora/full.webp", false);
-        current = asset(c, "colora/base.webp", true);
+        full = asset(c, dir + "full.webp", false);
+        current = asset(c, dir + "base.webp", true);
         imgW = full.getWidth();
         imgH = full.getHeight();
-        Bitmap lb = asset(c, "colora/label.png", false);
+        Bitmap lb = asset(c, dir + "label.png", false);
         int[] px = new int[imgW * imgH];
         lb.getPixels(px, 0, imgW, 0, 0, imgW, imgH);
         lb.recycle();
@@ -183,8 +194,22 @@ public class ColorGameView extends View {
         if (l != null) l.onProgress(done, total);
     }
 
+    private void say(String m) {
+        setMessage(m);
+    }
+
+    /** Messaggio d'aiuto, scritto sotto il disegno. */
+    public void setMessage(String m) {
+        message = m;
+        invalidate();
+    }
+
+    private float msgArea() {
+        return UI.dpf(getContext(), 40);
+    }
+
     public void reset() {
-        current = asset(getContext(), "colora/base.webp", true);
+        current = asset(getContext(), dir + "base.webp", true);
         filled = new boolean[total + 1];
         done = 0;
         completeAt = -1;
@@ -210,7 +235,7 @@ public class ColorGameView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         float pad = UI.dpf(getContext(), 14);
-        float availW = w - pad * 2, availH = h - bucketArea() - pad * 2;
+        float availW = w - pad * 2, availH = h - bucketArea() - msgArea() - pad * 2;
         float s = Math.min(availW / imgW, availH / imgH);
         float fw = imgW * s, fh = imgH * s;
         figRect.set((w - fw) / 2, pad + (availH - fh) / 2, (w + fw) / 2, pad + (availH + fh) / 2);
@@ -276,6 +301,25 @@ public class ColorGameView extends View {
         c.restore();
         c.drawRect(figRect, frame);
         c.restore();
+
+        // messaggio su un cartoncino, appena sotto il bordo del disegno
+        if (message != null && !message.isEmpty()) {
+            float size = UI.dpf(getContext(), 15);
+            msgP.setTextSize(size);
+            float maxW = getWidth() - UI.dpf(getContext(), 24);
+            while (msgP.measureText(message) > maxW - UI.dpf(getContext(), 24) && size > UI.dpf(getContext(), 11)) {
+                size -= 1;
+                msgP.setTextSize(size);
+            }
+            float tw = msgP.measureText(message) + UI.dpf(getContext(), 24);
+            float cy = figRect.bottom + UI.dpf(getContext(), 8) + msgArea() / 2f;
+            float hh = UI.dpf(getContext(), 15);
+            r.set(getWidth() / 2f - tw / 2, cy - hh, getWidth() / 2f + tw / 2, cy + hh);
+            c.drawRoundRect(r, hh, hh, chip);
+            c.drawRoundRect(r, hh, hh, line);
+            Paint.FontMetrics fm = msgP.getFontMetrics();
+            c.drawText(message, getWidth() / 2f, cy - (fm.ascent + fm.descent) / 2f, msgP);
+        }
 
         for (int i = 0; i < nb; i++) {
             drawBucket(c, bucketX(i), bucketY(i), i, i == dragging ? 0.35f : 1f, 0.78f);
@@ -460,17 +504,17 @@ public class ColorGameView extends View {
         toImg.mapPoints(pt);
         int id = pieceAt((int) pt[0], (int) pt[1]);
         if (id <= 0) {
-            if (listener != null) listener.onMessage("Lascia il colore su un pezzo del disegno");
+            say("Lascia il colore su un pezzo del disegno");
             return;
         }
         if (filled[id]) {
-            if (listener != null) listener.onMessage("Questo pezzo è già colorato");
+            say("Questo pezzo è già colorato");
             return;
         }
         if (pieceBucket[id] != bucket) {
             shakeStart = SystemClock.uptimeMillis();
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            if (listener != null) listener.onMessage("Mmh, qui ci vuole un altro colore!");
+            say("Mmh, qui ci vuole un altro colore!");
             invalidate();
             return;
         }
@@ -478,9 +522,10 @@ public class ColorGameView extends View {
         startAnim(id, pt[0], pt[1]);
         done++;
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        say(done == total ? "Capolavoro! Il disegno è completo" : "Perfetto! Pezzi colorati: " + done + " su " + total);
         if (listener != null) {
             listener.onProgress(done, total);
-            listener.onMessage(done == total ? "Capolavoro!" : "Perfetto!");
+
         }
         if (done == total) {
             completeAt = SystemClock.uptimeMillis() + 300;

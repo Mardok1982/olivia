@@ -29,13 +29,14 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 /**
- * Collage: luna, nuvole, occhiali e braccialetto si trascinano dal vassoio sulla scena.
+ * Collage: si sceglie l'illustrazione, poi luna, nuvole, cuore, occhiali e corona di fiori
+ * si trascinano dal vassoio sulla scena.
  * Ogni oggetto si usa una volta (sparisce dal vassoio, ci torna se lo butti nel cestino).
  * Finiti gli oggetti compaiono il campo per il nome e il pulsante per scaricare l'immagine.
  */
 public class CollageActivity extends Activity {
 
-    private static final String[] ORDER = {"luna", "nuvola1", "nuvola2", "nuvola3", "occhiali", "braccialetto"};
+    private static final String[] ORDER = {"luna", "nuvola1", "nuvola2", "nuvola3", "cuore", "occhiali", "corona"};
 
     private FrameLayout root;
     private CollageView board;
@@ -46,10 +47,29 @@ public class CollageActivity extends Activity {
     private final int[] boardPos = new int[2], rootPos = new int[2];
     private ImageView ghost;
 
+    private boolean playing;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         UI.init(this);
+        showPicker();
+    }
+
+    private void showPicker() {
+        playing = false;
+        endGhost();
+        setContentView(Picker.create(this, "COLLAGE", "Scegli l'immagine per il tuo collage", this::startGame));
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (playing) showPicker();
+        else super.onBackPressed();
+    }
+
+    private void startGame(int image) {
+        playing = true;
         root = new FrameLayout(this);
         root.addView(UI.background(this, R.drawable.bg_crema));
 
@@ -63,7 +83,7 @@ public class CollageActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         UI.PaperButton back = UI.button(this, "", UI.PAPER, 22);
         back.setText(Icons.label(Icons.BACK, "", false));
-        back.setOnClickListener(v -> finish());
+        back.setOnClickListener(v -> showPicker());
         top.addView(back, new LinearLayout.LayoutParams(UI.dp(this, 62), UI.dp(this, 56)));
         TextView title = UI.text(this, "COLLAGE", UI.display, 26, UI.INK);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
@@ -77,16 +97,20 @@ public class CollageActivity extends Activity {
         top.addView(clear, new LinearLayout.LayoutParams(-2, UI.dp(this, 52)));
         col.addView(top);
 
-        board = new CollageView(this);
+        board = new CollageView(this, image);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1);
         bl.topMargin = UI.dp(this, 6);
         col.addView(board, bl);
 
-        hint = UI.text(this, "", UI.sans, 12.5f, UI.INK);
-        hint.setGravity(Gravity.CENTER);
+        // spiegazione su un cartoncino, subito sotto il bordo dell'immagine
+        UI.PaperButton hintCard = UI.button(this, "", UI.PAPER, 15);
+        hintCard.setTypeface(UI.sans);
+        hintCard.setClickable(false);
+        hintCard.setPadding(UI.dp(this, 14), UI.dp(this, 8), UI.dp(this, 19), UI.dp(this, 13));
+        hint = hintCard;
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
         hl.topMargin = UI.dp(this, 6);
-        hl.bottomMargin = UI.dp(this, 6);
+        hl.bottomMargin = UI.dp(this, 8);
         col.addView(hint, hl);
 
         // vassoio: una fila fissa (niente scorrimento, così il trascinamento non viene interrotto)
@@ -174,9 +198,9 @@ public class CollageActivity extends Activity {
         tray.setVisibility(done ? View.GONE : View.VISIBLE);
         finish.setVisibility(done ? View.VISIBLE : View.GONE);
         if (done) {
-            hint.setText("Scrivi il tuo nome e scarica il collage · puoi ancora spostare gli oggetti");
+            hint.setText("Scrivi il tuo nome e scarica il collage. Puoi ancora spostare gli oggetti.");
         } else {
-            hint.setText("Trascina gli oggetti sulla scena · due dita per ruotare e ingrandire · nel cestino per togliere");
+            hint.setText("Trascina gli oggetti sulla scena. Con due dita li ruoti e ingrandisci, nel cestino li togli.");
         }
     }
 

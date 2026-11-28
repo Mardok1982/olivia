@@ -129,17 +129,8 @@ def main():
     a[..., 3] = np.clip(np.abs(n) * 14, 0, 60).astype(np.uint8)
     Image.fromarray(a, 'RGBA').save(os.path.join(out, 'grana.png'))
 
-    # icona
-    icon = scene('#5BB8DE', '#DCEBEA', '#F6EDD3', 2, [(-40, 260, 300), (300, 140, 260)], frame=False)
-    icon = icon.crop((0, 0, 512, 512)).convert('RGBA')
-    st = Image.open(os.path.join(out, 'st_margherita.webp')).convert('RGBA')
-    st.thumbnail((380, 380))
-    icon.alpha_composite(st, ((512 - st.width) // 2, (512 - st.height) // 2 + 10))
-    for folder, size in [('mipmap-xxhdpi', 144), ('mipmap-xxxhdpi', 192), ('mipmap-xhdpi', 96),
-                         ('mipmap-hdpi', 72), ('mipmap-mdpi', 48)]:
-        os.makedirs(os.path.join(RES, folder), exist_ok=True)
-        icon.resize((size, size), Image.LANCZOS).save(os.path.join(RES, folder, 'ic_launcher.png'))
-    print('sfondi e icona pronti')
+    # (l'icona dell'app viene da src/icona.jpg, vedi README)
+    print('sfondi pronti')
 
 
 if __name__ == '__main__':

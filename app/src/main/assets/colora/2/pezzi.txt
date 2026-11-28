@@ -1,0 +1,21 @@
+# 1111 1416
+C|#FDDEAF|Crema
+C|#66455E|Prugna
+C|#A79FA8|Grigio
+C|#573629|Marrone
+C|#FCA96F|Pesca
+C|#905878|Viola
+C|#DC8299|Rosa
+P|1|0
+P|2|0
+P|3|1
+P|4|1
+P|5|2
+P|6|2
+P|7|3
+P|8|3
+P|9|4
+P|10|4
+P|11|5
+P|12|6
+P|13|6

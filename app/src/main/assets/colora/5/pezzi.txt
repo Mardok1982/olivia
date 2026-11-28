@@ -1,0 +1,16 @@
+# 1111 1415
+C|#FCAD70|Pesca
+C|#FBDEB1|Crema
+C|#FA9FA8|Rosa
+C|#5A382B|Marrone
+C|#B681AD|Malva
+P|1|0
+P|2|0
+P|3|1
+P|4|1
+P|5|2
+P|6|2
+P|7|3
+P|8|3
+P|9|4
+P|10|4
