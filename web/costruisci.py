@@ -201,6 +201,5 @@ if __name__ == '__main__':
     # per i siti su Apache: il profilo va servito col tipo giusto, se no Safari non lo installa
     open(os.path.join(OUT, '.htaccess'), 'w').write(
         'AddType application/x-apple-aspen-config .mobileconfig\n'
-        'AddType application/manifest+json .json\n'
-        '<Files "sw.js">\n  Header set Cache-Control "no-cache"\n</Files>\n')
+        '<IfModule mod_headers.c>\n  <Files "sw.js">\n    Header set Cache-Control "no-cache"\n  </Files>\n</IfModule>\n')
     print('pronto in', OUT)
