@@ -7,9 +7,11 @@ Prende tutto dall'app Android, così c'è una sola copia di immagini, domande e 
 Le canzoni MIDI vengono suonate con un piccolo sintetizzatore e salvate in MP3 da 10 secondi;
 i file audio veri (mp3, m4a, ogg, wav...) vengono solo tagliati a 10 secondi.
 
-Uso:  python3 web/costruisci.py      (servono numpy, pillow, mido e ffmpeg)
+Uso:  python3 web/costruisci.py [indirizzo]      (servono numpy, pillow, mido e ffmpeg)
+      l'indirizzo è quello dove verrà pubblicata la web app (serve al profilo per iPhone);
+      senza, si usa quello di GitHub Pages.
 """
-import glob, hashlib, json, os, re, shutil, subprocess, wave
+import glob, hashlib, json, os, plistlib, re, shutil, subprocess, sys, uuid, wave
 import numpy as np
 from PIL import Image
 
@@ -65,6 +67,29 @@ def manifest():
                   for n in (192, 512)]
     }
     json.dump(m, open(os.path.join(OUT, 'manifest.json'), 'w'), ensure_ascii=False, indent=1)
+
+
+# ------------------------------------------------------------------ profilo per iPhone
+def ios_profile(url):
+    """olivia.mobileconfig: aperto sull'iPhone mette l'icona del gioco nella schermata Home."""
+    icon = open(os.path.join(OUT, 'icone', 'icona-180.png'), 'rb').read()
+    ns = uuid.UUID('6f1c9a52-0d3b-4e1a-9f0e-0a5e1d2c3b4a')
+    clip = {
+        'PayloadType': 'com.apple.webClip.managed', 'PayloadVersion': 1,
+        'PayloadIdentifier': 'it.mardok.olivia.webclip', 'PayloadUUID': str(uuid.uuid5(ns, 'clip ' + url)).upper(),
+        'PayloadDisplayName': 'Olivia', 'Label': 'Olivia', 'URL': url, 'Icon': icon,
+        'IsRemovable': True, 'FullScreen': True, 'Precomposed': True,
+    }
+    prof = {
+        'PayloadType': 'Configuration', 'PayloadVersion': 1,
+        'PayloadIdentifier': 'it.mardok.olivia', 'PayloadUUID': str(uuid.uuid5(ns, 'profilo ' + url)).upper(),
+        'PayloadDisplayName': 'Olivia · Fan Game',
+        'PayloadDescription': "Aggiunge l'icona del gioco Olivia alla schermata Home. Per toglierla basta cancellare l'icona.",
+        'PayloadOrganization': 'Olivia Fan Game', 'PayloadRemovalDisallowed': False,
+        'PayloadContent': [clip],
+    }
+    with open(os.path.join(OUT, 'olivia.mobileconfig'), 'wb') as f:
+        plistlib.dump(prof, f)
 
 
 # ------------------------------------------------------------------ audio
@@ -168,6 +193,14 @@ def service_worker():
 
 if __name__ == '__main__':
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
-    page(); assets(); icons(); manifest(); audio(); service_worker()
+    url = sys.argv[1] if len(sys.argv) > 1 else 'https://mardok1982.github.io/olivia/'
+    if not url.endswith('/'):
+        url += '/'
+    page(); assets(); icons(); manifest(); ios_profile(url); audio(); service_worker()
     open(os.path.join(OUT, '.nojekyll'), 'w').close()
+    # per i siti su Apache: il profilo va servito col tipo giusto, se no Safari non lo installa
+    open(os.path.join(OUT, '.htaccess'), 'w').write(
+        'AddType application/x-apple-aspen-config .mobileconfig\n'
+        'AddType application/manifest+json .json\n'
+        '<Files "sw.js">\n  Header set Cache-Control "no-cache"\n</Files>\n')
     print('pronto in', OUT)

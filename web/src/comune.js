@@ -16,7 +16,11 @@ function el(spec, attrs, ...kids) {
   if (attrs) for (const [k, v] of Object.entries(attrs)) {
     if (v == null) continue;
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else if (k === 'style' && typeof v === 'object') {
+      for (const [sk, sv] of Object.entries(v)) {
+        if (sk.startsWith('--')) e.style.setProperty(sk, sv); else e.style[sk] = sv;
+      }
+    }
     else if (k === 'html') e.innerHTML = v;
     else e.setAttribute(k, v);
   }
@@ -223,7 +227,8 @@ function showMenu() {
     el('div.sub', null, 'FAN GAME  ·  QUIZ  ·  COLORI  ·  COLLAGE'),
     btns,
     el('div.progress', null, won === 0 ? 'Vinci una sessione per sbloccare il primo video!' : 'Sessioni vinte: ' + won),
-    el('div.note', null, 'Gioco fatto da un fan, non ufficiale')
+    el('div.note', null, 'Gioco fatto da un fan, non ufficiale'),
+    installButton()
   );
   const deco = [
     ['st_margherita', '3%', '4%', -12, 130], ['st_farfalla', '78%', '5%', 14, 124], ['st_vinile', '80%', '72%', 0, 150],
@@ -233,4 +238,47 @@ function showMenu() {
     style: { left: x, top: y, width: s + 'px', rotate: r + 'deg' }
   }));
   show(el('div.menu', null, deco, col), 'bg-cielo');
+}
+
+/* ---------------------------------------------------------------- installazione sul telefono */
+let installEvent = null;   // Android/Chrome: la richiesta di installazione, da usare al clic
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isPhone = () => matchMedia('(pointer: coarse)').matches;
+
+function installButton() {
+  if (isStandalone() || !isPhone() || window.top !== window) return null;
+  const b = button('', C.mint, showInstall, { class: 'paper install-btn' });
+  b.append(icon('download'), 'Metti il gioco sul telefono');
+  return b;
+}
+
+async function showInstall() {
+  if (installEvent) {                       // Android: finestra di installazione del sistema
+    installEvent.prompt();
+    try { await installEvent.userChoice; } catch (e) { /* niente */ }
+    installEvent = null;
+    return;
+  }
+  const close = button('Chiudi', C.paper, () => box.remove());
+  const shareIcon = '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M7 10H5v11h14V10h-2"/></svg>';
+  const steps = isIOS()
+    ? [el('li', { html: 'Tocca <b>Condividi</b> ' + shareIcon + ' nella barra di Safari' }),
+       el('li', { html: 'Scorri e scegli <b>Aggiungi alla schermata Home</b>' }),
+       el('li', { html: 'Tocca <b>Aggiungi</b>: l\u2019icona compare tra le tue app' })]
+    : [el('li', { html: 'Apri il menu del browser (i tre puntini)' }),
+       el('li', { html: 'Scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b>' })];
+  const profile = isIOS()
+    ? el('div.alt', null,
+        el('p', null, 'Oppure installa l\u2019icona con un profilo:'),
+        el('a.paper', { href: 'olivia.mobileconfig', style: { '--fill': C.yellow } }, icon('download'), 'Scarica il profilo'),
+        el('p.small', null, 'Poi apri Impostazioni \u2192 Profilo scaricato \u2192 Installa.'))
+    : null;
+  const box = el('div.saved.install', null,
+    el('div.paper.install-card', { style: { '--fill': C.cream } },
+      el('h2.display', null, 'METTI OLIVIA SUL TELEFONO'),
+      el('ol', null, steps), profile),
+    close);
+  document.body.append(box);
 }

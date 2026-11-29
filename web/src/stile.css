@@ -141,7 +141,16 @@ button.thumb:active:not(:disabled) { transform: translate(3.5px, 3.5px); }
 
 .saved { position: fixed; inset: 0; z-index: 60; background: rgba(29,26,23,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
 .saved img { max-width: 100%; max-height: 72vh; border: 3px solid var(--paper); -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
-.saved .paper { height: 52px; width: 200px; }
+.saved > button.paper { height: 52px; width: 200px; flex: none; }
+.install-btn { margin-top: 18px; height: 52px; font-size: 16px; }
+.install-card { flex-direction: column; align-items: stretch; text-align: left; gap: 10px; width: min(420px, 100%); padding: 20px 22px; font-weight: 500; }
+.install-card h2 { margin: 0; font-size: 28px; font-weight: 400; text-align: center; }
+.install-card ol { margin: 0; padding-left: 22px; font-size: 17px; line-height: 1.5; }
+.install-card li { margin: 4px 0; }
+.install-card .icon { vertical-align: -3px; color: #2b6fd6; }
+.install-card .alt { border-top: 2px dashed rgba(29,26,23,.3); padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.install-card .alt p { margin: 0; font-size: 15px; } .install-card .alt .small { font-size: 13px; opacity: .8; }
+.install-card .alt .paper { height: 50px; font-size: 16px; }
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
 
 /* margini di sicurezza dell'iPhone (notch e barra in basso) quando è aperta come app */
