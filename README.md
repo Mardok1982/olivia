@@ -20,3 +20,17 @@ Metti i file audio (10 secondi) in `app/src/main/assets/canzoni/`, con i nomi in
 Font: Anton (titoli) e Oswald (testi), SIL Open Font License; Yellowtail (nome nel collage, `fonts/firma.ttf`), Apache License 2.0. Licenze in `app/src/main/assets/fonts/`.
 
 Gioco fatto da un fan, non ufficiale e non affiliato all'artista o alla sua etichetta.
+
+## Web app (iPhone, Android e computer)
+
+La cartella `web/` contiene la versione browser del gioco. A ogni push su `main` la GitHub Action
+"Pubblica web app" la costruisce con `web/costruisci.py`, prendendo immagini, domande e canzoni
+direttamente dall'app Android, e la pubblica su GitHub Pages:
+
+    https://mardok1982.github.io/olivia/
+
+Su iPhone: apri l'indirizzo in Safari → Condividi → "Aggiungi alla schermata Home".
+Dopo la prima apertura funziona anche senza internet.
+
+Le canzoni in `app/src/main/assets/canzoni/` valgono per tutte e due le versioni: i MIDI vengono
+suonati in MP3, i file audio veri (mp3, m4a, ogg, wav) vengono tagliati a 10 secondi.
